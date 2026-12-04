@@ -5,7 +5,7 @@ module.exports = {
   category: 'Automation',
   description: 'Toggle anti-delete message handling',
 
-  async execute(args = [], context = {}) {
+  async execute(context = {}, args = []) {
     const action = String(args[0] || 'status').toLowerCase();
     const phone = String(context.phone || '').replace(/\D/g, '');
     const accountService = context.multiAccountService || context.accountService;
