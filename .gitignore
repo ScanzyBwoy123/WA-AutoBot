@@ -16,6 +16,8 @@ node_modules/
 # WhatsApp authentication and runtime state
 .wwebjs_multi_accounts/
 **/.wwebjs_multi_accounts/
+.baileys_multi_accounts/
+**/.baileys_multi_accounts/
 multi-account-data/
 **/multi-account-data/
 data/
