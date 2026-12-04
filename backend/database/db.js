@@ -1,8 +1,11 @@
+const fs = require('fs');
+const path = require('path');
+
 class Database {
   constructor() {
     this.settings = {
       prefix: '.',
-      ownerNumber: process.env.OWNER_NUMBER || '+233554279349',
+      ownerNumber: process.env.OWNER_NUMBER || '',
       botName: 'WA-AutoBot v1.0',
       autoView: true,
       autoLike: true,
@@ -23,19 +26,58 @@ class Database {
     this.media = [];
 
     this.startedAt = null;
+    this.settingsFile = path.join(
+      process.env.WA_DATA_DIR || process.cwd(),
+      'settings.json'
+    );
+    this.loadSettings();
+  }
+
+  loadSettings() {
+    try {
+      const directory = path.dirname(this.settingsFile);
+      fs.mkdirSync(directory, { recursive: true });
+      if (!fs.existsSync(this.settingsFile)) return;
+      const saved = JSON.parse(fs.readFileSync(this.settingsFile, 'utf8'));
+      if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
+        this.settings = { ...this.settings, ...saved };
+      }
+    } catch (error) {
+      console.error('[Database] Settings load failed:', error.message);
+    }
+  }
+
+  saveSettings() {
+    try {
+      const directory = path.dirname(this.settingsFile);
+      fs.mkdirSync(directory, { recursive: true });
+      const temporary = this.settingsFile + '.tmp';
+      const persisted = { ...this.settings };
+      delete persisted.ownerNumber;
+      fs.writeFileSync(temporary, JSON.stringify(persisted, null, 2), { mode: 0o600 });
+      fs.renameSync(temporary, this.settingsFile);
+    } catch (error) {
+      console.error('[Database] Settings save failed:', error.message);
+      throw error;
+    }
   }
 
   getSettings() {
-    return this.settings;
+    const settings = { ...this.settings };
+    delete settings.ownerNumber;
+    return settings;
   }
 
   updateSettings(newSettings = {}) {
+    const safeSettings = { ...newSettings };
+    delete safeSettings.ownerNumber;
     this.settings = {
       ...this.settings,
-      ...newSettings
+      ...safeSettings,
+      ownerNumber: process.env.OWNER_NUMBER || ''
     };
-
-    return this.settings;
+    this.saveSettings();
+    return this.getSettings();
   }
 
   getStats() {
