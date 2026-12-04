@@ -130,10 +130,31 @@ class BaileysClientAdapter extends EventEmitter {
       { quoted: raw }
     );
 
-    wrapped.react = async emoji => this.socket.sendMessage(
-      remoteJid,
-      { react: { text: String(emoji || ''), key: raw.key } }
-    );
+    wrapped.react = async emoji => {
+      const reactionText = String(emoji || '').trim();
+      if (!reactionText) throw new Error('A reaction emoji is required.');
+
+      if (remoteJid === 'status@broadcast') {
+        const statusKey = {
+          remoteJid: 'status@broadcast',
+          id: raw.key.id,
+          participant: raw.key.participant || raw.key.participantPn,
+          fromMe: false
+        };
+        if (!statusKey.id || !statusKey.participant) {
+          throw new Error('Status reaction requires the status ID and owner participant.');
+        }
+        return this.socket.sendMessage(
+          'status@broadcast',
+          { react: { text: reactionText, key: statusKey } }
+        );
+      }
+
+      return this.socket.sendMessage(
+        remoteJid,
+        { react: { text: reactionText, key: raw.key } }
+      );
+    };
 
     wrapped.getChat = async () => ({
       sendSeen: async () => this.readMessages([raw.key])
