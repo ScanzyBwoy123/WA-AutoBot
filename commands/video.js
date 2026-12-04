@@ -10,7 +10,7 @@ async function execute(context = {}, args = []) {
     .trim();
 
   if (!query) {
-    return '🎬 *VIDEO DOWNLOAD*\n\nUsage: *.video <video name>*\nExample: *.video public domain nature film*';
+    return '🎬 *VIDEO DOWNLOAD*\n\nUsage: *.video <video name>*\nExample: *.video nature documentary*';
   }
 
   try {
@@ -18,17 +18,18 @@ async function execute(context = {}, args = []) {
     if (delivered) {
       return '🎬 *VIDEO SENT*\n\n' + delivered.title +
         '\nCreator: ' + delivered.creator +
+        '\nSource: ' + delivered.source +
         '\nThe playable video was sent to this chat.';
     }
   } catch (error) {
-    console.error('[Video] Authorized media delivery failed:', error?.stack || error);
+    console.error('[Video] Media delivery failed:', error?.stack || error);
   }
 
-  // YouTube watch URLs are discovery results, not permission or direct media files.
+  // Search results remain discovery links; only source-provided media files are sent.
   try {
     const videos = await videoSearchService.searchVideo(query, 5);
     if (!videos.length) {
-      return '🎬 No matching video with an explicit supported download license was found. No video was downloaded.';
+      return '🎬 No downloadable video file was found in the connected media sources, and video search returned no results.';
     }
 
     const lines = videos.map((video, index) => {
@@ -41,12 +42,13 @@ async function execute(context = {}, args = []) {
         '🔗 ' + video.url;
     });
 
-    return '🎬 *NO AUTHORIZED DOWNLOAD FOUND*\n\n' +
-      'I found these YouTube watch results for "' + query + '", but watch links are not downloadable media files. ' +
-      'No video was copied or sent.\n\n' + lines.join('\n\n');
+    return '🎬 *VIDEO SEARCH RESULTS*\n\n' +
+      'I found these watch results for "' + query +
+      '", but no playable video file was available from the connected download sources.\n\n' +
+      lines.join('\n\n');
   } catch (error) {
-    console.error('[Video] YouTube search failed:', error?.stack || error);
-    return '🎬 No authorized downloadable video was found, and YouTube search is temporarily unavailable.';
+    console.error('[Video] Video search failed:', error?.stack || error);
+    return '🎬 No downloadable video file was found, and video search is temporarily unavailable.';
   }
 }
 
