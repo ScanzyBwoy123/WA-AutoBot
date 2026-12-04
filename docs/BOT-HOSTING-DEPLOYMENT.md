@@ -81,7 +81,7 @@ The transport check imports Baileys and verifies required exports. It does not c
 
 ## 7. Pairing and automatic restoration
 
-Keep `RESTORE_WHATSAPP_ON_START=false) until the new backend, persistent storage, admin login, and one deliberate Baileys pairing have been tested. Do not enable automatic restoration just because the HTTP health endpoint is healthy.
+Keep `RESTORE_WHATSAPP_ON_START=false` until the new backend, persistent storage, admin login, and one deliberate Baileys pairing have been tested. Do not enable automatic restoration just because the HTTP health endpoint is healthy.
 
 Disconnecting a Baileys socket does not delete its saved authentication directory. A logout is different from a disconnect and may revoke the linked device. Never remove the old LocalAuth session directory as part of this migration.
 
