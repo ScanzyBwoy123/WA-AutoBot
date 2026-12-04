@@ -86,7 +86,7 @@ test('Bot-Hosting API starts, protects admin routes, and registers without start
   const dashboard = await fetch(baseUrl + '/');
   assert.equal(dashboard.status, 200);
   const dashboardHtml = await dashboard.text();
-  const scriptPath = dashboardHtml.match(/<script[^>]+src="([^"]+\\.js)"/)?.[1];
+  const scriptPath = dashboardHtml.match(/<script[^>]+src="([^"]+\.js)"/)?.[1];
   assert.ok(scriptPath, 'built dashboard JavaScript asset should be referenced');
   const dashboardScript = await fetch(new URL(scriptPath, baseUrl));
   assert.equal(dashboardScript.status, 200);
