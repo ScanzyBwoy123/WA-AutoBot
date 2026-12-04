@@ -174,12 +174,12 @@ async function menuCommand() {
   );
 
   if (!names.length) {
-    return '🤖 *WA-AutoBot*\\n\\n❌ No commands are loaded.';
+    return '🤖 *WA-AutoBot*\n\n❌ No commands are loaded.';
   }
 
   return (
-    '🤖 *WA-AutoBot COMMANDS*\\n\\n' +
-    names.map(name => `• *.${name}*`).join('\\n')
+    '🤖 *WA-AutoBot COMMANDS*\n\n' +
+    names.map(name => `• *.${name}*`).join('\n')
   );
 }
 
