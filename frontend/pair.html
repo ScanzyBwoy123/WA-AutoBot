@@ -111,6 +111,7 @@
     const statusDot = document.getElementById('status-dot');
     const messageNode = document.getElementById('message');
     let activePhone = '';
+    let pairSessionToken = '';
     let polling = false;
     let currentCode = '';
 
@@ -118,7 +119,7 @@
     const api = async (path, options = {}) => {
       const response = await fetch('/api/public-pair' + path, {
         ...options,
-        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+        headers: { 'Content-Type': 'application/json', ...(pairSessionToken ? { 'X-Pair-Session': pairSessionToken } : {}), ...(options.headers || {}) },
         cache: 'no-store'
       });
       const data = await response.json().catch(() => ({}));
@@ -181,10 +182,12 @@
       connectButton.textContent = 'Preparing…';
 
       try {
-        await api('/register', {
+        const registration = await api('/register', {
           method: 'POST',
           body: JSON.stringify({ phone })
         });
+        pairSessionToken = registration.sessionToken || '';
+        if (!pairSessionToken) throw new Error('Could not establish a secure pairing session. Please try again.');
         setStatus('Starting WhatsApp connection…');
         const started = await api('/start/' + encodeURIComponent(phone), { method: 'POST' });
         if (started.pairingCode) showCode(started.pairingCode);
