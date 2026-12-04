@@ -6,7 +6,9 @@ const {
   safeEqual,
   createSession,
   verifySession,
-  parseCookies
+  parseCookies,
+  getBearerSession,
+  isAllowedOrigin
 } = require('../middleware/adminAuth');
 
 test('credential comparison is exact and rejects unequal lengths', () => {
@@ -29,4 +31,19 @@ test('cookie parser handles encoded values', () => {
     one: '1',
     wa_admin_session: 'abc.def'
   });
+});
+
+test('bearer authorization header is parsed without accepting other schemes', () => {
+  assert.equal(getBearerSession({ headers: { authorization: 'Bearer abc.def' } }), 'abc.def');
+  assert.equal(getBearerSession({ headers: { authorization: 'Basic abc' } }), '');
+});
+
+test('cross-origin dashboard access requires an exact allowlisted origin', () => {
+  const previous = process.env.ADMIN_ALLOWED_ORIGINS;
+  process.env.ADMIN_ALLOWED_ORIGINS = 'https://dashboard.example';
+  assert.equal(isAllowedOrigin('https://dashboard.example', 'api.example'), true);
+  assert.equal(isAllowedOrigin('https://attacker.example', 'api.example'), false);
+  assert.equal(isAllowedOrigin('https://api.example', 'api.example'), true);
+  if (previous === undefined) delete process.env.ADMIN_ALLOWED_ORIGINS;
+  else process.env.ADMIN_ALLOWED_ORIGINS = previous;
 });
