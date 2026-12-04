@@ -4,7 +4,7 @@ require('dotenv').config();
 |--------------------------------------------------------------------------
 | WA-AutoBot BACKEND SERVER
 |--------------------------------------------------------------------------
-| Render-compatible entry point.
+| Bot-Hosting-compatible entry point with PORT fallback.
 |
 | IMPORTANT:
 | 1. HTTP server starts first.
@@ -46,6 +46,8 @@ const path = require('path');
 
 const pairRouter =
   require('./routes/pair');
+const authRouter = require('./routes/auth');
+const { requireAdmin } = require('./middleware/adminAuth');
 
 const frontendDir =
   path.join(__dirname, '..', 'frontend');
@@ -58,6 +60,9 @@ app.get('/pair', (req, res) => {
   );
 });
 
+app.use('/api/auth', authRouter);
+// All API endpoints other than the explicit auth routes require an admin session.
+app.use('/api', requireAdmin);
 app.use('/api/pair', pairRouter);
 app.use(express.urlencoded({
   extended: true,
@@ -740,13 +745,12 @@ async function restoreWhatsAppAccounts() {
 |
 | THIS IS THE CRITICAL FIX.
 |
-| Render requires the application to keep an HTTP
-| server listening on process.env.PORT.
+| The hosting platform assigns SERVER_PORT (PORT remains a fallback).
 |--------------------------------------------------------------------------
 */
 
 const PORT =
-  Number(process.env.PORT) || 3000;
+  Number(process.env.SERVER_PORT || process.env.PORT) || 3000;
 
 const HOST =
   '0.0.0.0';
