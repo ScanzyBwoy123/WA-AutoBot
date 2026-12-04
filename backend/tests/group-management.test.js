@@ -125,6 +125,35 @@ test('.demote requires bot admin and demotes the selected group member', async (
   assert.equal(update[3], 'demote');
 });
 
+
+test('recognizes bot admin when group metadata uses LID and phone-number aliases', async () => {
+  const { context, calls, members } = createGroupContext();
+  const bot = members[0];
+  bot.id = '987654321@lid';
+  bot.phoneNumber = '233555000111@s.whatsapp.net';
+  const socket = context.service.getSocket('233555000111');
+  socket.user.id = '233555000111@s.whatsapp.net';
+  socket.user.lid = '987654321@lid';
+
+  const result = await router.execute(context, '.promote 233555000333');
+
+  assert.match(result, /promoted to administrator/);
+  assert.ok(calls.some(call => call[0] === 'groupParticipantsUpdate'));
+});
+
+test('recognizes bot admin when socket identity is LID and participant has phone-number alias', async () => {
+  const { context, calls, members } = createGroupContext();
+  members[0].id = '987654321@lid';
+  members[0].phoneNumber = '233555000111@s.whatsapp.net';
+  const socket = context.service.getSocket('233555000111');
+  socket.user.id = '987654321@lid';
+
+  const result = await router.execute(context, '.promote 233555000333');
+
+  assert.match(result, /promoted to administrator/);
+  assert.ok(calls.some(call => call[0] === 'groupParticipantsUpdate'));
+});
+
 test('participant role changes are rejected when the bot is not a group admin', async () => {
   const { context, calls } = createGroupContext({ botAdmin: false });
   const result = await router.execute(context, '.promote 233555000333');
