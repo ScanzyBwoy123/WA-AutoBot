@@ -136,7 +136,7 @@ test('.pair registers an explicitly supplied new number before requesting its co
 
   const accountService = {
     isValidPhoneNumber(phone) {
-      return /^233\\d{9}$/.test(phone);
+      return /^233\d{9}$/.test(phone);
     },
     getAccount(phone) {
       return registered.get(phone) || null;
