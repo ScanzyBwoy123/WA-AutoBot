@@ -144,13 +144,19 @@ class MultiAccountWhatsAppService {
       const lockHost = match[1];
       const lockPid = Number(match[2]);
 
-      if (lockHost === os.hostname()) {
-        try {
-          process.kill(lockPid, 0);
-          return;
-        } catch (error) {
-          if (error.code !== 'ESRCH') return;
-        }
+      if (lockHost !== os.hostname()) {
+        console.warn(
+          '[MultiAccountWhatsApp] Profile lock belongs to another host; leaving it untouched:',
+          lockHost
+        );
+        return;
+      }
+
+      try {
+        process.kill(lockPid, 0);
+        return;
+      } catch (error) {
+        if (error.code !== 'ESRCH') return;
       }
 
       const markers = [
