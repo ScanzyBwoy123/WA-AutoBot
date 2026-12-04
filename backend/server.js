@@ -484,49 +484,15 @@ app.post('/api/accounts/:phone/start', async (req, res) => {
       });
     }
 
+    const account = multiAccountService.getAccount(phone);
+    if (!account) {
+      return res.status(404).json({
+        success: false,
+        error: 'Account not found. Registration is currently paused.'
+      });
+    }
+
     /*
- * --------------------------------------------------
- * CREATE ACCOUNT AUTOMATICALLY
- * --------------------------------------------------
- *
- * Fixes:
- * "Account not found"
- *
- * A new phone number automatically receives
- * a 48-hour trial account.
- *
- * Existing accounts are NOT recreated.
- */
-
-let account =
-  multiAccountService.getAccount(
-    phone
-  );
-
-if (!account) {
-  const created =
-    multiAccountService.createAccount(
-      phone
-    );
-
-  if (!created.success) {
-    return res.status(400).json({
-      success: false,
-      error:
-        created.message ||
-        'Unable to create account'
-    });
-  }
-
-  account =
-    created.account;
-
-  console.log(
-    `[API] New account created for ${phone}`
-  );
-}
-
-/*
  * --------------------------------------------------
  * CHECK TRIAL / SUBSCRIPTION
  * --------------------------------------------------
