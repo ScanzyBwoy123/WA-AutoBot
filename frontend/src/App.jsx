@@ -30,6 +30,10 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
+  const [authenticated, setAuthenticated] = useState(false);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [adminCredential, setAdminCredential] = useState('');
+  const [authError, setAuthError] = useState('');
 
   const [botStatus, setBotStatus] = useState({
     status: 'Disconnected',
@@ -43,7 +47,6 @@ export default function App() {
 
   const [botConfig, setBotConfig] = useState({
     prefix: '.',
-    ownerNumber: '+233554279349',
     botName: 'WA-AutoBot v1.0',
     autoView: true,
     autoLike: true,
@@ -129,28 +132,67 @@ export default function App() {
   };
 
   useEffect(() => {
+    let active = true;
+    api.getAuthStatus()
+      .then(response => {
+        if (active) setAuthenticated(response?.authenticated === true);
+      })
+      .catch(() => {
+        if (active) setAuthenticated(false);
+      })
+      .finally(() => {
+        if (active) setAuthChecking(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!authenticated) return undefined;
     fetchAllData();
 
     const interval = setInterval(async () => {
       try {
         const response = await api.getBotStatus();
-
-        if (response?.success && response.data) {
-          setBotStatus(response.data);
-        }
+        if (response?.success && response.data) setBotStatus(response.data);
       } catch {
         // Keep dashboard running if backend is temporarily unavailable.
       }
     }, 3000);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [authenticated]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({
       behavior: 'smooth'
     });
   }, [chatMessages]);
+
+  const handleLogin = async (event) => {
+    event.preventDefault();
+    setAuthError('');
+    const result = await api.login(adminCredential);
+    if (result?.success && result.authenticated) {
+      setAdminCredential('');
+      setAuthenticated(true);
+      return;
+    }
+    setAuthError(result?.error || 'Administrator sign-in failed.');
+  };
+
+  const handleLogout = async () => {
+    await api.logout();
+    setAuthenticated(false);
+    setBotStatus({
+      status: 'Disconnected',
+      uptimeSeconds: 0,
+      messagesProcessed: 0,
+      commandsExecuted: 0,
+      mediaSaved: 0,
+      activeUsers: 0,
+      latency: '0ms'
+    });
+  };
 
   const formatUptime = (totalSeconds = 0) => {
     const seconds = Number(totalSeconds) || 0;
@@ -189,7 +231,7 @@ export default function App() {
     try {
       const response = await api.executeCommand({
         command: userText,
-        senderNumber: botConfig.ownerNumber
+        senderNumber: localStorage.getItem('wa_autobot_phone') || ''
       });
 
       const responseText = response?.success
@@ -383,6 +425,42 @@ WA-AutoBot/
     ['deployment', Rocket, 'Deployment']
   ];
 
+  if (authChecking) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center">
+        <p className="text-sm text-slate-400">Checking administrator session…</p>
+      </div>
+    );
+  }
+
+  if (!authenticated) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-5">
+        <form onSubmit={handleLogin} className="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-7 space-y-5">
+          <div>
+            <h1 className="text-xl font-bold">WA-AutoBot Admin</h1>
+            <p className="text-sm text-slate-400 mt-2">Sign in to access the private control panel.</p>
+          </div>
+          <label className="block text-xs text-slate-300">
+            Administrator credential
+            <input
+              type="password"
+              autoComplete="current-password"
+              value={adminCredential}
+              onChange={event => setAdminCredential(event.target.value)}
+              className="mt-2 w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-3 text-sm outline-none focus:border-emerald-500"
+              required
+            />
+          </label>
+          {authError && <p role="alert" className="text-sm text-rose-400">{authError}</p>}
+          <button type="submit" className="w-full rounded-lg bg-emerald-500 text-slate-950 font-semibold py-3 text-sm">
+            Sign in securely
+          </button>
+        </form>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans flex flex-col md:flex-row">
       <aside className="w-full md:w-64 bg-slate-900 border-r border-slate-800 flex flex-col justify-between p-4">
@@ -501,14 +579,7 @@ WA-AutoBot/
               </span>
             </div>
 
-            <div className="bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-lg text-xs">
-              <span className="text-slate-400">
-                Owner:
-              </span>{' '}
-              <span className="font-mono">
-                {botConfig.ownerNumber}
-              </span>
-            </div>
+            <button onClick={handleLogout} className="px-3 py-2 rounded-lg border border-slate-700 text-xs text-slate-300 hover:text-white">Sign out</button>
           </div>
         </header>
 
@@ -683,7 +754,7 @@ WA-AutoBot/
                   </h3>
 
                   <p className="text-xs text-slate-400">
-                    Owner: {botConfig.ownerNumber}
+                    Private administrator session
                   </p>
                 </div>
 
@@ -872,7 +943,6 @@ WA-AutoBot/
 
               {[
                 ['prefix', 'Command Prefix'],
-                ['ownerNumber', 'Owner WhatsApp Number'],
                 ['botName', 'Bot Name']
               ].map(([key, label]) => (
                 <div key={key}>
