@@ -1,0 +1,166 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const router = require('../../commands');
+const groupManagementService = require('../services/groupManagementService');
+
+function createGroupContext({ botAdmin = true, from = '120363000000000000@g.us' } = {}) {
+  const calls = [];
+  const botJid = '233555000111@s.whatsapp.net';
+  const members = [
+    { id: botJid, admin: botAdmin ? 'admin' : null },
+    { id: '233555000222@s.whatsapp.net', admin: 'superadmin' },
+    { id: '233555000333@s.whatsapp.net', admin: null }
+  ];
+  const socket = {
+    user: { id: botJid },
+    async groupMetadata(jid) {
+      calls.push(['groupMetadata', jid]);
+      return {
+        id: jid,
+        subject: 'Test Group',
+        desc: 'Group description',
+        owner: '233555000222@s.whatsapp.net',
+        participants: members
+      };
+    },
+    async sendMessage(...args) {
+      calls.push(['sendMessage', ...args]);
+      return { key: { id: 'sent-message' } };
+    },
+    async groupParticipantsUpdate(...args) {
+      calls.push(['groupParticipantsUpdate', ...args]);
+      return [{ status: '200' }];
+    }
+  };
+
+  return {
+    calls,
+    members,
+    context: {
+      phone: '233555000111',
+      service: {
+        getSocket(phone) {
+          assert.equal(phone, '233555000111');
+          return socket;
+        }
+      },
+      message: {
+        from,
+        chatId: from,
+        raw: {
+          message: {
+            extendedTextMessage: {
+              contextInfo: {
+                mentionedJid: []
+              }
+            }
+          }
+        }
+      }
+    }
+  };
+}
+
+test('registers all five new group commands', () => {
+  for (const name of ['groupinfo', 'tagall', 'hidetag', 'promote', 'demote']) {
+    assert.ok(router.getCommand(name), `expected .${name} to be registered`);
+  }
+});
+
+test('.groupinfo reports metadata and member/admin counts', async () => {
+  const { context } = createGroupContext();
+  const result = await router.execute(context, '.groupinfo');
+
+  assert.match(result, /GROUP INFORMATION/);
+  assert.match(result, /Test Group/);
+  assert.match(result, /Members: 3/);
+  assert.match(result, /Administrators: 2/);
+});
+
+test('.tagall sends visible mention tokens and excludes the bot account', async () => {
+  const { context, calls } = createGroupContext();
+  const result = await router.execute(context, '.tagall Meeting starts now');
+
+  assert.match(result, /Mentioned 2 group member/);
+  const sent = calls.find(call => call[0] === 'sendMessage');
+  assert.ok(sent);
+  assert.match(sent[2].text, /Meeting starts now/);
+  assert.equal(sent[2].mentions.length, 2);
+  assert.ok(!sent[2].mentions.includes('233555000111@s.whatsapp.net'));
+});
+
+test('.hidetag sends the message body separately from the mention list', async () => {
+  const { context, calls } = createGroupContext();
+  const result = await router.execute(context, '.hidetag Important update');
+
+  assert.match(result, /hidden group mention/);
+  const sent = calls.find(call => call[0] === 'sendMessage');
+  assert.equal(sent[2].text, '📢 Important update');
+  assert.equal(sent[2].mentions.length, 2);
+  assert.ok(!sent[2].text.includes('233555000222'));
+});
+
+test('.promote requires bot admin and promotes the selected group member', async () => {
+  const { context, calls } = createGroupContext();
+  const result = await router.execute(context, '.promote 233555000333');
+
+  assert.match(result, /promoted to administrator/);
+  const update = calls.find(call => call[0] === 'groupParticipantsUpdate');
+  assert.deepEqual(update.slice(1), [
+    '120363000000000000@g.us',
+    ['233555000333@s.whatsapp.net'],
+    'promote'
+  ]);
+});
+
+test('.demote requires bot admin and demotes the selected group member', async () => {
+  const { context, calls } = createGroupContext();
+  const result = await router.execute(context, '.demote 233555000222');
+
+  assert.match(result, /demoted from administrator/);
+  const update = calls.find(call => call[0] === 'groupParticipantsUpdate');
+  assert.equal(update[3], 'demote');
+});
+
+test('participant role changes are rejected when the bot is not a group admin', async () => {
+  const { context, calls } = createGroupContext({ botAdmin: false });
+  const result = await router.execute(context, '.promote 233555000333');
+
+  assert.match(result, /must be a group administrator/);
+  assert.equal(calls.some(call => call[0] === 'groupParticipantsUpdate'), false);
+});
+
+test('group commands reject private chats', async () => {
+  const { context } = createGroupContext({ from: '233555000222@s.whatsapp.net' });
+  const result = await router.execute(context, '.groupinfo');
+
+  assert.match(result, /only be used inside a WhatsApp group/);
+});
+
+test('group metadata helper never uses another account socket', async () => {
+  let requestedPhone = '';
+  const context = {
+    phone: '233597650556',
+    message: { from: '120363000000000000@g.us' },
+    service: {
+      getSocket(phone) {
+        requestedPhone = phone;
+        return {
+          user: { id: '233597650556@s.whatsapp.net' },
+          async groupMetadata() {
+            return { participants: [] };
+          }
+        };
+      }
+    }
+  };
+
+  await assert.rejects(
+    () => groupManagementService.getGroup(context),
+    /valid group membership/
+  );
+  assert.equal(requestedPhone, '233597650556');
+});
