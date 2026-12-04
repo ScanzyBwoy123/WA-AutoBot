@@ -44,7 +44,9 @@ class GroupWarningService {
     const hasMention = Array.isArray(info.mentionedJid) && info.mentionedJid.length > 0;
     const targetArgs = hasMention ? [] : args.slice(0, 1);
     const target = groupManagementService.resolveTarget(group, targetArgs);
-    const reasonArgs = hasMention ? args : args.slice(1);
+    const reasonArgs = hasMention
+      ? (args[0] && /^@\\d+$/.test(args[0]) ? args.slice(1) : args)
+      : args.slice(1);
     return { target, reason: reasonArgs.join(' ').trim() };
   }
 
