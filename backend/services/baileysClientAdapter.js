@@ -79,7 +79,7 @@ class BaileysClientAdapter extends EventEmitter {
     const content = getMessageContent(raw.message, normalize);
     const type = getMessageType(content);
     const remoteJid = raw.key.remoteJid || '';
-    const participant = raw.key.participant || '';
+    const participant = raw.key.participant || raw.key.participantPn || raw.key.participantAlt || '';
     const fromMe = raw.key.fromMe === true;
     const viewOnce = Boolean(
       raw.message?.viewOnceMessage ||
@@ -137,15 +137,25 @@ class BaileysClientAdapter extends EventEmitter {
       if (!reactionText) throw new Error('A reaction emoji is required.');
 
       if (remoteJid === 'status@broadcast') {
+        const statusParticipant =
+          raw.key.participant ||
+          raw.key.participantPn ||
+          raw.key.participantAlt ||
+          '';
+        if (!raw.key.id || !statusParticipant) {
+          throw new Error(
+            `Status reaction requires status ID and owner participant (id=${Boolean(raw.key.id)}, participant=${Boolean(statusParticipant)}).`
+          );
+        }
+
+        // Preserve Baileys' complete status key. Some WhatsApp accounts use
+        // PN/LID alternate participant fields that must not be discarded.
         const statusKey = {
+          ...raw.key,
           remoteJid: 'status@broadcast',
-          id: raw.key.id,
-          participant: raw.key.participant || raw.key.participantPn,
+          participant: raw.key.participant || statusParticipant,
           fromMe: false
         };
-        if (!statusKey.id || !statusKey.participant) {
-          throw new Error('Status reaction requires the status ID and owner participant.');
-        }
         return this.socket.sendMessage(
           'status@broadcast',
           { react: { text: reactionText, key: statusKey } }
