@@ -1,7 +1,13 @@
 'use strict';
 
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const test = require('node:test');
 const assert = require('node:assert/strict');
+
+const warningTestDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wa-warning-tests-'));
+process.env.WA_GROUP_WARNINGS_FILE = path.join(warningTestDir, 'group-warnings.json');
 
 const router = require('../../commands');
 const groupManagementService = require('../services/groupManagementService');
@@ -70,8 +76,8 @@ function createGroupContext({ botAdmin = true, from = '120363000000000000@g.us' 
   };
 }
 
-test('registers all six new group commands', () => {
-  for (const name of ['groupinfo', 'tagall', 'hidetag', 'promote', 'demote', 'kick', 'mute', 'unmute']) {
+test('registers group management and warning commands', () => {
+  for (const name of ['groupinfo', 'tagall', 'hidetag', 'promote', 'demote', 'kick', 'mute', 'unmute', 'warn', 'warnings', 'resetwarn']) {
     assert.ok(router.getCommand(name), `expected .${name} to be registered`);
   }
 });
@@ -323,4 +329,53 @@ test('group metadata helper never uses another account socket', async () => {
   const group = await groupManagementService.getGroup(context);
   assert.equal(group.phone, '233597650556');
   assert.equal(requestedPhone, '233597650556');
+});
+
+
+test('.warn records a persistent warning scoped to this group and account', async () => {
+  const { context } = createGroupContext();
+  const result = await router.execute(context, '.warn 233555000333 Repeated spam');
+  assert.match(result, /Warning 1 recorded/);
+  const saved = JSON.parse(fs.readFileSync(process.env.WA_GROUP_WARNINGS_FILE, 'utf8'));
+  const records = saved.groups['233555000111:120363000000000000@g.us'].members['233555000333@s.whatsapp.net'];
+  assert.equal(records.length, 1);
+  assert.equal(records[0].reason, 'Repeated spam');
+});
+
+test('.warnings displays warning history for the selected member', async () => {
+  const { context } = createGroupContext();
+  await router.execute(context, '.warn 233555000333 First reason');
+  await router.execute(context, '.warn 233555000333 Second reason');
+  const result = await router.execute(context, '.warnings 233555000333');
+  assert.match(result, /WARNINGS FOR/);
+  assert.match(result, /First reason/);
+  assert.match(result, /Second reason/);
+});
+
+test('.resetwarn clears only the selected member warnings in the current group', async () => {
+  const { context } = createGroupContext();
+  await router.execute(context, '.warn 233555000333 Clear me');
+  const result = await router.execute(context, '.resetwarn 233555000333');
+  assert.match(result, /Cleared 1 warning/);
+  const lookup = await router.execute(context, '.warnings 233555000333');
+  assert.match(lookup, /has no warnings/);
+});
+
+test('warning commands require the bot account to be a group administrator', async () => {
+  const { context } = createGroupContext({ botAdmin: false });
+  const result = await router.execute(context, '.warn 233555000333 Not allowed');
+  assert.match(result, /must be a group administrator/);
+  assert.equal(fs.existsSync(process.env.WA_GROUP_WARNINGS_FILE), false);
+});
+
+test('warning records are isolated between different groups', async () => {
+  const first = createGroupContext();
+  await router.execute(first.context, '.warn 233555000333 Group one');
+  const second = createGroupContext({ from: '120363999999999999@g.us' });
+  const result = await router.execute(second.context, '.warnings 233555000333');
+  assert.match(result, /has no warnings/);
+});
+
+test.after(() => {
+  fs.rmSync(warningTestDir, { recursive: true, force: true });
 });
