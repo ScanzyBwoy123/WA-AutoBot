@@ -47,3 +47,133 @@ test('cross-origin dashboard access requires an exact allowlisted origin', () =>
   if (previous === undefined) delete process.env.ADMIN_ALLOWED_ORIGINS;
   else process.env.ADMIN_ALLOWED_ORIGINS = previous;
 });
+
+function mockResponse() {
+  return {
+    statusCode: 200,
+    body: null,
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(body) {
+      this.body = body;
+      return this;
+    }
+  };
+}
+
+test('admin middleware rejects requests when required secrets are missing', t => {
+  const previousSecret = process.env.SESSION_SECRET;
+  const previousToken = process.env.ADMIN_API_TOKEN;
+  delete process.env.SESSION_SECRET;
+  delete process.env.ADMIN_API_TOKEN;
+  t.after(() => {
+    if (previousSecret === undefined) delete process.env.SESSION_SECRET;
+    else process.env.SESSION_SECRET = previousSecret;
+    if (previousToken === undefined) delete process.env.ADMIN_API_TOKEN;
+    else process.env.ADMIN_API_TOKEN = previousToken;
+  });
+
+  const { requireAdmin } = require('../middleware/adminAuth');
+  const res = mockResponse();
+  let called = false;
+  requireAdmin({ headers: {}, method: 'GET', get: () => '' }, res, () => { called = true; });
+
+  assert.equal(res.statusCode, 503);
+  assert.equal(res.body.success, false);
+  assert.equal(called, false);
+});
+
+test('admin middleware rejects missing and invalid sessions', t => {
+  const previousSecret = process.env.SESSION_SECRET;
+  const previousToken = process.env.ADMIN_API_TOKEN;
+  process.env.SESSION_SECRET = 'middleware-test-secret-long-enough';
+  process.env.ADMIN_API_TOKEN = 'admin-test-token';
+  t.after(() => {
+    if (previousSecret === undefined) delete process.env.SESSION_SECRET;
+    else process.env.SESSION_SECRET = previousSecret;
+    if (previousToken === undefined) delete process.env.ADMIN_API_TOKEN;
+    else process.env.ADMIN_API_TOKEN = previousToken;
+  });
+
+  const { requireAdmin } = require('../middleware/adminAuth');
+  for (const authorization of ['', 'Bearer invalid.session']) {
+    const res = mockResponse();
+    let called = false;
+    requireAdmin(
+      { headers: { authorization }, method: 'GET', get: () => '' },
+      res,
+      () => { called = true; }
+    );
+    assert.equal(res.statusCode, 401);
+    assert.equal(res.body.authenticated, false);
+    assert.equal(called, false);
+  }
+});
+
+test('admin middleware accepts a valid signed bearer session', t => {
+  const previousSecret = process.env.SESSION_SECRET;
+  const previousToken = process.env.ADMIN_API_TOKEN;
+  const secret = 'middleware-test-secret-long-enough';
+  process.env.SESSION_SECRET = secret;
+  process.env.ADMIN_API_TOKEN = 'admin-test-token';
+  t.after(() => {
+    if (previousSecret === undefined) delete process.env.SESSION_SECRET;
+    else process.env.SESSION_SECRET = previousSecret;
+    if (previousToken === undefined) delete process.env.ADMIN_API_TOKEN;
+    else process.env.ADMIN_API_TOKEN = previousToken;
+  });
+
+  const { requireAdmin, createSession } = require('../middleware/adminAuth');
+  const res = mockResponse();
+  let called = false;
+  requireAdmin(
+    {
+      headers: { authorization: 'Bearer ' + createSession(secret) },
+      method: 'GET',
+      get: () => ''
+    },
+    res,
+    () => { called = true; }
+  );
+
+  assert.equal(called, true);
+  assert.equal(res.statusCode, 200);
+});
+
+test('cookie-authenticated mutations reject untrusted origins', t => {
+  const previousSecret = process.env.SESSION_SECRET;
+  const previousToken = process.env.ADMIN_API_TOKEN;
+  const previousOrigins = process.env.ADMIN_ALLOWED_ORIGINS;
+  const secret = 'middleware-test-secret-long-enough';
+  process.env.SESSION_SECRET = secret;
+  process.env.ADMIN_API_TOKEN = 'admin-test-token';
+  process.env.ADMIN_ALLOWED_ORIGINS = '';
+  t.after(() => {
+    if (previousSecret === undefined) delete process.env.SESSION_SECRET;
+    else process.env.SESSION_SECRET = previousSecret;
+    if (previousToken === undefined) delete process.env.ADMIN_API_TOKEN;
+    else process.env.ADMIN_API_TOKEN = previousToken;
+    if (previousOrigins === undefined) delete process.env.ADMIN_ALLOWED_ORIGINS;
+    else process.env.ADMIN_ALLOWED_ORIGINS = previousOrigins;
+  });
+
+  const { requireAdmin, createSession, COOKIE_NAME } = require('../middleware/adminAuth');
+  const cookie = COOKIE_NAME + '=' + encodeURIComponent(createSession(secret));
+  const res = mockResponse();
+  let called = false;
+  requireAdmin(
+    {
+      headers: { cookie },
+      method: 'POST',
+      get: name => name === 'origin' ? 'https://attacker.example' : 'api.example'
+    },
+    res,
+    () => { called = true; }
+  );
+
+  assert.equal(res.statusCode, 403);
+  assert.equal(called, false);
+});
+
