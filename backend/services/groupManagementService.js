@@ -308,6 +308,39 @@ class GroupManagementService {
     return `✅ @${target.split('@')[0]} was removed from the group.`;
   }
 
+  async setAnnouncementMode(context = {}, enabled) {
+    const group = await this.getGroup(context);
+    await this.requireBotAdmin(group);
+
+    if (typeof group.socket.groupSettingUpdate !== 'function') {
+      throw new Error('Group settings are not supported by the active WhatsApp connection.');
+    }
+
+    const shouldAnnounce = enabled === true;
+    if (group.metadata.announce === shouldAnnounce) {
+      return shouldAnnounce
+        ? 'ℹ️ This group is already muted. Only administrators can send messages.'
+        : 'ℹ️ This group is already unmuted. All members can send messages.';
+    }
+
+    await group.socket.groupSettingUpdate(
+      group.groupJid,
+      shouldAnnounce ? 'announcement' : 'not_announcement'
+    );
+
+    return shouldAnnounce
+      ? '🔇 Group muted. Only administrators can send messages.'
+      : '🔊 Group unmuted. All members can send messages.';
+  }
+
+  async mute(context = {}) {
+    return this.setAnnouncementMode(context, true);
+  }
+
+  async unmute(context = {}) {
+    return this.setAnnouncementMode(context, false);
+  }
+
   async promote(context = {}, args = []) {
     return this.updateParticipant(context, args, 'promote');
   }
