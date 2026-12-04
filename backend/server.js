@@ -363,7 +363,16 @@ app.get('/health', (req, res) => {
 app.get('/api/accounts', (req, res) => {
   try {
     const accounts =
-      multiAccountService.getAllAccounts();
+      multiAccountService.getAllAccounts().map(account => ({
+        phone: account.phone,
+        status: account.status,
+        connected: account.connected === true,
+        connecting: account.connecting === true,
+        autoView: account.autoView === true,
+        autoLike: account.autoLike === true,
+        createdAt: account.createdAt || null,
+        updatedAt: account.updatedAt || null
+      }));
 
     res.status(200).json({
       success: true,
