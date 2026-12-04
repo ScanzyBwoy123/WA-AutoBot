@@ -35,6 +35,7 @@ app.use(cors({
     'https://phenomenal-starburst-cd9078.netlify.app',
     'http://localhost:5173',
     'http://localhost:3000',
+    'https://scanzybwoy123.github.io',
     ...String(process.env.ADMIN_ALLOWED_ORIGINS || '')
       .split(',')
       .map(origin => origin.trim())
