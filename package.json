@@ -8,6 +8,7 @@
   "scripts": {
     "postinstall": "PUPPETEER_SKIP_DOWNLOAD=true npm --prefix backend install --omit=dev && npm --prefix frontend install && npm --prefix frontend run build",
     "start": "npm --prefix backend start",
-    "test": "node --test backend/tests/*.test.js"
+    "test": "node --test backend/tests/*.test.js",
+    "check:browser": "npm --prefix backend run check:browser"
   }
 }
