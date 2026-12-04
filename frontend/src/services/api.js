@@ -4,6 +4,8 @@
 const API_BASE_URL =
   import.meta.env.VITE_API_URL || '/api';
 
+let sessionToken = '';
+
 async function request(endpoint, options = {}) {
   try {
     const response = await fetch(
@@ -13,6 +15,7 @@ async function request(endpoint, options = {}) {
         credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
+          ...(sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {}),
           ...(options.headers || {})
         }
       }
@@ -65,14 +68,24 @@ function ownerPhone() {
 
 export const api = {
 
-  login: token => request('/auth/login', {
-    method: 'POST',
-    body: JSON.stringify({ token })
-  }),
+  login: async token => {
+    const result = await request('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ token })
+    });
+    if (result?.success && result.sessionToken) {
+      sessionToken = result.sessionToken;
+    }
+    return result;
+  },
 
   getAuthStatus: () => request('/auth/me'),
 
-  logout: () => request('/auth/logout', { method: 'POST' }),
+  logout: async () => {
+    const result = await request('/auth/logout', { method: 'POST' });
+    sessionToken = '';
+    return result;
+  },
 
   // =========================
   // BOT
