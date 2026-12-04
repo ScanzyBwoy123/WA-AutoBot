@@ -1,31 +1,25 @@
-const db = require('../database/db');
+'use strict';
 
+// This middleware is for trusted server-side WhatsApp message contexts only.
+// Never accept sender identity from an HTTP request body or query string.
 module.exports = function ownerAuth(req, res, next) {
-  const { senderNumber } = req.body;
-
-  const configuredOwner =
-    process.env.OWNER_NUMBER || db.getSettings().ownerNumber;
-
-  const sanitizedSender = String(senderNumber || '').replace(
-    /[^0-9]/g,
+  const configuredOwner = String(process.env.OWNER_NUMBER || '').replace(/\\D/g, '');
+  const trustedSender = String(
+    req.auth?.senderNumber ||
+    req.whatsapp?.senderNumber ||
     ''
-  );
-
-  const sanitizedOwner = String(configuredOwner || '').replace(
-    /[^0-9]/g,
-    ''
-  );
+  ).replace(/\\D/g, '');
 
   if (
-    sanitizedSender &&
-    sanitizedOwner &&
-    sanitizedSender === sanitizedOwner
+    configuredOwner &&
+    trustedSender &&
+    trustedSender === configuredOwner
   ) {
     return next();
   }
 
   return res.status(403).json({
     success: false,
-    error: 'Unauthorized: command execution restricted to bot owner.'
+    error: 'Unauthorized: verified owner identity is required.'
   });
 };
