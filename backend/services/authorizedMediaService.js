@@ -114,7 +114,12 @@ function findPlayableFile(files, kind) {
 
 async function downloadBuffer(url, maxBytes) {
   const parsed = new URL(url);
-  if (!['archive.org', 'www.archive.org', 'upload.wikimedia.org'].includes(parsed.hostname)) {
+  const host = parsed.hostname.toLowerCase();
+  const allowedHost = host === 'archive.org' || host.endsWith('.archive.org') ||
+    host === 'wikimedia.org' || host.endsWith('.wikimedia.org') ||
+    host === 'freesound.org' || host.endsWith('.freesound.org') ||
+    host === 'jamendo.com' || host.endsWith('.jamendo.com');
+  if (parsed.protocol !== 'https:' || !allowedHost) {
     throw new Error('The selected media source host is not supported.');
   }
 
@@ -284,15 +289,108 @@ async function findCommonsMedia(query, kind) {
   return null;
 }
 
+
+async function searchOpenverseAudio(query) {
+  const params = new URLSearchParams({
+    q: safeQuery(query),
+    page_size: '20',
+    license: 'by,by-sa,by-nd,cc0,pdm',
+    mature: 'false'
+  });
+  const result = await fetchJson('https://api.openverse.org/v1/audio/?' + params.toString());
+  return Array.isArray(result?.results) ? result.results : [];
+}
+
+async function findOpenverseAudio(query) {
+  const items = await searchOpenverseAudio(query);
+  for (const item of items) {
+    const url = String(item?.url || '').trim();
+    const licenseUrl = String(item?.license_url || '').trim();
+    const license = String(item?.license || '').trim();
+    if (!url || !isPermissiveLicense(licenseUrl, license)) continue;
+
+    const filename = String(item?.file_name || url.split('/').pop() || '');
+    const mimetype = getMimeType(filename, 'audio', item?.filetype === 'mp3' ? 'audio/mpeg' : '');
+    if (!mimetype) continue;
+    const size = Number(item?.filesize || 0);
+    if (size > MAX_AUDIO_BYTES) continue;
+
+    try {
+      const buffer = await downloadBuffer(url, MAX_AUDIO_BYTES);
+      return {
+        buffer,
+        title: cleanMetadata(item?.title) || query,
+        creator: cleanMetadata(item?.creator) || 'Unknown creator',
+        licenseUrl,
+        source: 'Openverse',
+        sourceUrl: String(item?.foreign_landing_url || item?.detail_url || url),
+        filename,
+        mimetype
+      };
+    } catch (error) {
+      console.warn('[AuthorizedMedia] Openverse item skipped:', error?.message || error);
+    }
+  }
+  return null;
+}
+
+async function findJamendoAudio(query) {
+  const clientId = String(process.env.JAMENDO_CLIENT_ID || '').trim();
+  if (!clientId) return null;
+
+  const params = new URLSearchParams({
+    client_id: clientId,
+    format: 'json',
+    namesearch: safeQuery(query),
+    audioformat: 'mp32',
+    audiodlformat: 'mp32',
+    limit: '20',
+    include: 'licenses'
+  });
+  const result = await fetchJson('https://api.jamendo.com/v3.0/tracks/?' + params.toString());
+  const tracks = Array.isArray(result?.results) ? result.results : [];
+
+  for (const track of tracks) {
+    const licenseUrl = String(track?.license_ccurl || '').trim();
+    if (track?.audiodownload_allowed !== true || !isPermissiveLicense(licenseUrl)) continue;
+    const url = String(track?.audiodownload || '').trim();
+    if (!url) continue;
+
+    try {
+      const buffer = await downloadBuffer(url, MAX_AUDIO_BYTES);
+      return {
+        buffer,
+        title: cleanMetadata(track?.name) || query,
+        creator: cleanMetadata(track?.artist_name) || 'Unknown creator',
+        licenseUrl,
+        source: 'Jamendo',
+        sourceUrl: String(track?.shareurl || track?.shorturl || url),
+        filename: (cleanMetadata(track?.name) || 'audio') + '.mp3',
+        mimetype: 'audio/mpeg'
+      };
+    } catch (error) {
+      console.warn('[AuthorizedMedia] Jamendo item skipped:', error?.message || error);
+    }
+  }
+  return null;
+}
+
 async function findMedia(query, kind) {
   if (!['audio', 'video'].includes(kind)) {
     throw new Error('Media type must be audio or video.');
   }
 
-  const sources = [
-    { name: 'Internet Archive', search: () => findArchiveMedia(query, kind) },
-    { name: 'Wikimedia Commons', search: () => findCommonsMedia(query, kind) }
-  ];
+  const sources = kind === 'audio'
+    ? [
+        { name: 'Internet Archive', search: () => findArchiveMedia(query, kind) },
+        { name: 'Wikimedia Commons', search: () => findCommonsMedia(query, kind) },
+        { name: 'Openverse', search: () => findOpenverseAudio(query) },
+        { name: 'Jamendo', search: () => findJamendoAudio(query) }
+      ]
+    : [
+        { name: 'Internet Archive', search: () => findArchiveMedia(query, kind) },
+        { name: 'Wikimedia Commons', search: () => findCommonsMedia(query, kind) }
+      ];
 
   for (const source of sources) {
     try {
