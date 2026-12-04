@@ -21,7 +21,7 @@ jobs:
         run: npm --prefix frontend install
       - name: Build the same-origin dashboard bundle
         env:
-          GITHUB_ACTIONS: 'false'
+          VITE_BASE_PATH: /
         run: npm --prefix frontend run build
       - name: Run backend security and API tests
         run: node --test backend/tests/*.test.js
