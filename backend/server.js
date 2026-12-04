@@ -47,20 +47,27 @@ app.use(express.json({
   limit: '10mb'
 }));
 const path = require('path');
+const fs = require('fs');
 
 const pairRouter =
   require('./routes/pair');
 const authRouter = require('./routes/auth');
 const { requireAdmin } = require('./middleware/adminAuth');
 
-const frontendDir =
+const frontendSourceDir =
   path.join(__dirname, '..', 'frontend');
+const frontendBuildDir =
+  path.join(frontendSourceDir, 'dist');
+const frontendDir =
+  fs.existsSync(path.join(frontendBuildDir, 'index.html'))
+    ? frontendBuildDir
+    : frontendSourceDir;
 
 app.use(express.static(frontendDir));
 
 app.get('/pair', (req, res) => {
   res.sendFile(
-    path.join(frontendDir, 'pair.html')
+    path.join(frontendSourceDir, 'pair.html')
   );
 });
 
