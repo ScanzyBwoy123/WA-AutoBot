@@ -50,7 +50,10 @@ function createGroupContext({ botAdmin = true, from = '120363000000000000@g.us' 
       message: {
         from,
         chatId: from,
+        fromMe: true,
+        author: botJid,
         raw: {
+          key: { participant: botJid },
           message: {
             extendedTextMessage: {
               contextInfo: {
@@ -64,8 +67,8 @@ function createGroupContext({ botAdmin = true, from = '120363000000000000@g.us' 
   };
 }
 
-test('registers all five new group commands', () => {
-  for (const name of ['groupinfo', 'tagall', 'hidetag', 'promote', 'demote']) {
+test('registers all six new group commands', () => {
+  for (const name of ['groupinfo', 'tagall', 'hidetag', 'promote', 'demote', 'kick']) {
     assert.ok(router.getCommand(name), `expected .${name} to be registered`);
   }
 });
@@ -140,8 +143,9 @@ test('.kick refuses to remove the group owner or another administrator', async (
   assert.equal(ownerCase.calls.some(call => call[0] === 'groupParticipantsUpdate'), false);
 
   const adminCase = createGroupContext();
-  const adminResult = await router.execute(adminCase.context, '.kick 233555000222 confirm');
-  assert.match(adminResult, /group owner cannot be removed/);
+  adminCase.members[2].admin = 'admin';
+  const adminResult = await router.execute(adminCase.context, '.kick 233555000333 confirm');
+  assert.match(adminResult, /group administrator. Demote them first/);
   assert.equal(adminCase.calls.some(call => call[0] === 'groupParticipantsUpdate'), false);
 });
 
