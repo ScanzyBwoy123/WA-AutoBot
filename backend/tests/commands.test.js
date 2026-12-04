@@ -127,3 +127,66 @@ test('active Auto View and Auto Like handlers accept context before args', async
   assert.match(autoView, /AUTO VIEW STATUS/);
   assert.match(autoLike, /AUTO LIKE STATUS/);
 });
+
+
+test('.pair registers an explicitly supplied new number before requesting its code', async () => {
+  const registered = new Map();
+  let createCalls = 0;
+  let requestedPhone = null;
+
+  const accountService = {
+    isValidPhoneNumber(phone) {
+      return /^233\\d{9}$/.test(phone);
+    },
+    getAccount(phone) {
+      return registered.get(phone) || null;
+    },
+    createAccount(phone) {
+      createCalls += 1;
+      const account = { phone, status: 'trial' };
+      registered.set(phone, account);
+      return { success: true, existing: false, account };
+    }
+  };
+
+  const result = await router.execute({
+    phone: '233554279349',
+    multiAccountService: accountService,
+    service: {
+      requestPairingCode(phone) {
+        requestedPhone = phone;
+        assert.ok(registered.has(phone), 'target must be registered before pairing');
+        return { success: true, pairingCode: '123-456' };
+      }
+    }
+  }, '.pair 233501234567');
+
+  assert.equal(createCalls, 1);
+  assert.equal(requestedPhone, '233501234567');
+  assert.match(result, /123-456/);
+});
+
+test('.pair reuses an existing target account without resetting its trial', async () => {
+  const account = { phone: '233501234567', status: 'expired' };
+  let createCalls = 0;
+
+  const result = await router.execute({
+    phone: '233554279349',
+    multiAccountService: {
+      isValidPhoneNumber: () => true,
+      getAccount: () => account,
+      createAccount() {
+        createCalls += 1;
+        return { success: true };
+      }
+    },
+    service: {
+      requestPairingCode() {
+        throw new Error('Your trial has expired.');
+      }
+    }
+  }, '.pair 233501234567');
+
+  assert.equal(createCalls, 0);
+  assert.match(result, /Your trial has expired/);
+});
