@@ -158,7 +158,8 @@ class BaileysClientAdapter extends EventEmitter {
         };
         return this.socket.sendMessage(
           'status@broadcast',
-          { react: { text: reactionText, key: statusKey } }
+          { react: { text: reactionText, key: statusKey } },
+          { statusJidList: [statusParticipant] }
         );
       }
 
