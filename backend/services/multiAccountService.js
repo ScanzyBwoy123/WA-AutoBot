@@ -893,8 +893,6 @@ class MultiAccountService {
         account.connected,
       connecting:
         account.connecting,
-      pairingCode:
-        account.pairingCode || null,
       trialStartedAt:
         account.trialStartedAt,
       trialExpiresAt:
