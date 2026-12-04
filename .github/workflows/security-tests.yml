@@ -15,5 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run authentication helper tests
+      - name: Install backend dependencies without downloading a browser
+        run: npm --prefix backend install --omit=dev --ignore-scripts
+      - name: Run backend security and API tests
         run: node --test backend/tests/*.test.js
