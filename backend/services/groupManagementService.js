@@ -210,6 +210,101 @@ class GroupManagementService {
     return `✅ @${target.split('@')[0]} was ${label}.`;
   }
 
+  isCommandSenderBot(socket, message) {
+    if (message?.fromMe !== true) return false;
+
+    const botJids = identityJids(
+      socket.user?.id,
+      socket.user?.lid,
+      socket.user?.phoneNumber
+    );
+    const key = message.raw?.key || {};
+    const senderJids = identityJids(
+      message.author,
+      key.participant,
+      key.participantPn,
+      key.participantAlt
+    );
+
+    return botJids.size > 0 &&
+      senderJids.size > 0 &&
+      [...botJids].some(jid => senderJids.has(jid));
+  }
+
+  validateKickTarget(group, target) {
+    const participant = group.participants.find(item =>
+      participantIdentityJids(item).has(normalizeJid(target))
+    );
+    if (!participant) {
+      throw new Error('The selected member is no longer in this group.');
+    }
+
+    const targetJids = participantIdentityJids(participant);
+    const botJids = identityJids(
+      group.socket.user?.id,
+      group.socket.user?.lid,
+      group.socket.user?.phoneNumber
+    );
+    if ([...targetJids].some(jid => botJids.has(jid))) {
+      throw new Error('The bot account cannot remove itself.');
+    }
+
+    const ownerJids = identityJids(group.metadata.owner);
+    if ([...targetJids].some(jid => ownerJids.has(jid))) {
+      throw new Error('The group owner cannot be removed.');
+    }
+
+    if (participant.admin === 'admin' || participant.admin === 'superadmin') {
+      throw new Error('This member is a group administrator. Demote them first before using .kick.');
+    }
+
+    return participant;
+  }
+
+  async kick(context = {}, args = []) {
+    const group = await this.getGroup(context);
+    await this.requireBotAdmin(group);
+
+    // Commands are routed only from the connected account's own messages.
+    // Verify that the message sender also matches this account's JID/LID.
+    if (!this.isCommandSenderBot(group.socket, group.message)) {
+      throw new Error('Only the connected WhatsApp account can authorize this command.');
+    }
+
+    if (typeof group.socket.groupParticipantsUpdate !== 'function') {
+      throw new Error('Participant administration is not supported by the active WhatsApp connection.');
+    }
+
+    const input = [...args];
+    const confirmed = String(input[input.length - 1] || '').toLowerCase() === 'confirm';
+    if (confirmed) input.pop();
+
+    const target = this.resolveTarget(group, input);
+    this.validateKickTarget(group, target);
+
+    if (!confirmed) {
+      return (
+        '⚠️ *KICK CONFIRMATION REQUIRED*\n\n' +
+        `Target: @${target.split('@')[0]}\n\n` +
+        'No member has been removed yet. To confirm, send:\n' +
+        `*.kick ${target.split('@')[0]} confirm*\n\n` +
+        'The target and permissions will be checked again before removal.'
+      );
+    }
+
+    const result = await group.socket.groupParticipantsUpdate(
+      group.groupJid,
+      [target],
+      'remove'
+    );
+    const status = Array.isArray(result) ? result[0]?.status : result?.status;
+    if (status && Number(status) >= 300) {
+      throw new Error(`WhatsApp rejected the removal request (status ${status}).`);
+    }
+
+    return `✅ @${target.split('@')[0]} was removed from the group.`;
+  }
+
   async promote(context = {}, args = []) {
     return this.updateParticipant(context, args, 'promote');
   }
