@@ -59,6 +59,27 @@ function cookieOptions() {
   ].join('; ');
 }
 
+function getBearerSession(req) {
+  const header = String(req.headers.authorization || '');
+  const match = header.match(/^Bearer\\s+(.+)$/i);
+  return match ? match[1] : '';
+}
+
+function isAllowedOrigin(origin, host) {
+  if (!origin) return true;
+  try {
+    const parsed = new URL(origin);
+    if (parsed.host === host) return true;
+    const configured = String(process.env.ADMIN_ALLOWED_ORIGINS || '')
+      .split(',')
+      .map(value => value.trim())
+      .filter(Boolean);
+    return configured.includes(parsed.origin);
+  } catch (_) {
+    return false;
+  }
+}
+
 function requireAdmin(req, res, next) {
   const secret = process.env.SESSION_SECRET;
   const adminToken = process.env.ADMIN_API_TOKEN;
@@ -69,8 +90,14 @@ function requireAdmin(req, res, next) {
     });
   }
 
+  const bearer = getBearerSession(req);
   const cookies = parseCookies(req.headers.cookie);
-  if (!verifySession(cookies[COOKIE_NAME], secret)) {
+  const cookieSession = !bearer && cookies[COOKIE_NAME];
+  const authenticated = bearer
+    ? verifySession(bearer, secret)
+    : verifySession(cookieSession, secret);
+
+  if (!authenticated) {
     return res.status(401).json({
       success: false,
       authenticated: false,
@@ -78,27 +105,13 @@ function requireAdmin(req, res, next) {
     });
   }
 
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
-    const origin = req.get('origin');
-    if (origin) {
-      try {
-        if (new URL(origin).host !== req.get('host')) {
-          return res.status(403).json({
-            success: false,
-            error: 'Cross-origin request rejected.'
-          });
-        }
-      } catch (_) {
-        return res.status(403).json({
-          success: false,
-          error: 'Invalid request origin.'
-        });
-      }
-    }
-    if (req.get('sec-fetch-site') === 'cross-site') {
+  // Bearer sessions are not ambient browser credentials, so CSRF does not apply.
+  // Cookie fallback requests must remain same-origin or explicitly allowlisted.
+  if (cookieSession && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    if (!isAllowedOrigin(req.get('origin'), req.get('host'))) {
       return res.status(403).json({
         success: false,
-        error: 'Cross-site request rejected.'
+        error: 'Cross-origin request rejected.'
       });
     }
   }
@@ -125,6 +138,8 @@ module.exports = {
   createSession,
   verifySession,
   parseCookies,
+  getBearerSession,
+  isAllowedOrigin,
   requireAdmin,
   setSessionCookie,
   clearSessionCookie
