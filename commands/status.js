@@ -5,7 +5,7 @@ module.exports = {
   category: 'System',
   description: 'Show bot runtime statistics and status',
 
-  async execute(args, context) {
+  async execute(context = {}, args = []) {
     const stats = db.getStats();
     const settings = db.getSettings();
 
