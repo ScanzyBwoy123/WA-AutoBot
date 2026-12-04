@@ -6,7 +6,7 @@ const path = require('path');
 class AdminProtection {
   constructor() {
     this.dataDir = path.join(
-      process.cwd(),
+      process.env.WA_DATA_DIR || process.cwd(),
       'multi-account-data'
     );
 
