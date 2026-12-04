@@ -77,7 +77,7 @@ export default function Deployment() {
       const result = await api.registerAccount({ phone: normalized });
       if (!result?.success) {
         throw new Error(
-          result?.message ||
+          result?.error || result?.message ||
           'Unable to register the account.'
         );
       }
@@ -111,6 +111,9 @@ export default function Deployment() {
     setLoadingCode(true);
     try {
       const result = await api.getPairingCode(normalized);
+      if (!result?.success) {
+        throw new Error(result?.error || result?.message || 'Unable to retrieve the pairing code.');
+      }
       const code =
         result?.data?.pairingCode ||
         result?.pairingCode ||
@@ -185,7 +188,7 @@ export default function Deployment() {
       const result = await api.startBot();
       if (!result?.success) {
         throw new Error(
-          result?.message ||
+          result?.error || result?.message ||
           'Unable to start WA-AutoBot.'
         );
       }
