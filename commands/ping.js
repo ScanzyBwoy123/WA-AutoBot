@@ -3,7 +3,7 @@ module.exports = {
   category: 'System',
   description: 'Check bot response speed',
 
-  async execute(args, context) {
+  async execute(context = {}, args = []) {
     const start = Date.now();
 
     const latency = Date.now() - start;
