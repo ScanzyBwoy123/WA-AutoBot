@@ -784,7 +784,10 @@ const server =
        * Start WhatsApp restoration ONLY
        * after the HTTP server is listening.
        */
-      if (process.env.RESTORE_WHATSAPP_ON_START === 'true') {
+      if (String(process.env.RESTORE_WHATSAPP_ON_START || '').toLowerCase() !== 'false') {
+        console.log(
+          '[Startup] Automatic WhatsApp account restoration is enabled.'
+        );
         setImmediate(() => {
           restoreWhatsAppAccounts()
             .then(result => {
@@ -804,7 +807,7 @@ const server =
         });
       } else {
         console.log(
-          '[Startup] WhatsApp restoration is disabled. Set RESTORE_WHATSAPP_ON_START=true only after approving session startup.'
+          '[Startup] Automatic WhatsApp account restoration is disabled by RESTORE_WHATSAPP_ON_START=false.'
         );
       }
     }
