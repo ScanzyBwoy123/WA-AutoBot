@@ -1,0 +1,253 @@
+'use strict';
+
+const { EventEmitter } = require('node:events');
+const pino = require('pino');
+
+const MEDIA_TYPES = new Set([
+  'imageMessage',
+  'videoMessage',
+  'audioMessage',
+  'documentMessage',
+  'stickerMessage'
+]);
+
+function getMessageContent(rawMessage, normalizeMessageContent) {
+  const normalized = typeof normalizeMessageContent === 'function'
+    ? normalizeMessageContent(rawMessage)
+    : rawMessage;
+  return normalized || rawMessage || {};
+}
+
+function getMessageType(content) {
+  return Object.keys(content || {}).find(
+    key => key !== 'messageContextInfo' && key !== 'senderKeyDistributionMessage'
+  ) || '';
+}
+
+function getMessageText(content) {
+  return content?.conversation ||
+    content?.extendedTextMessage?.text ||
+    content?.imageMessage?.caption ||
+    content?.videoMessage?.caption ||
+    content?.documentMessage?.caption ||
+    content?.buttonsResponseMessage?.selectedButtonId ||
+    content?.listResponseMessage?.title ||
+    content?.templateButtonReplyMessage?.selectedId ||
+    '';
+}
+
+function toWhatsAppJid(value) {
+  const input = String(value || '').trim();
+  if (!input) return '';
+  if (input.includes('@')) {
+    return input.replace(/@c\.us$/i, '@s.whatsapp.net');
+  }
+  return input.replace(/\D/g, '') + '@s.whatsapp.net';
+}
+
+class BaileysClientAdapter extends EventEmitter {
+  constructor(socket, baileys) {
+    super();
+    this.socket = socket;
+    this.baileys = baileys;
+    this.logger = pino({ level: 'silent' });
+    this.info = { wid: null };
+    this.statusMessages = [];
+  }
+
+  setInfo(user) {
+    const jid = user?.id || '';
+    const userNumber = jid.split('@')[0].split(':')[0];
+    const canonicalJid = userNumber ? `${userNumber}@s.whatsapp.net` : jid;
+    this.info.wid = canonicalJid
+      ? { _serialized: canonicalJid, user: userNumber }
+      : null;
+  }
+
+  isConnected() {
+    return Boolean(this.socket?.user?.id);
+  }
+
+  getStatusMessages() {
+    return [...this.statusMessages];
+  }
+
+  wrapMessage(raw) {
+    if (!raw?.key || !raw?.message) return null;
+
+    const normalize = this.baileys.normalizeMessageContent;
+    const content = getMessageContent(raw.message, normalize);
+    const type = getMessageType(content);
+    const remoteJid = raw.key.remoteJid || '';
+    const participant = raw.key.participant || '';
+    const fromMe = raw.key.fromMe === true;
+    const viewOnce = Boolean(
+      raw.message?.viewOnceMessage ||
+      raw.message?.viewOnceMessageV2 ||
+      raw.message?.viewOnceMessageV2Extension
+    );
+    const hasMedia = !viewOnce && MEDIA_TYPES.has(type);
+    const id = raw.key.id || '';
+    const serialized = [
+      fromMe ? 'true' : 'false',
+      remoteJid,
+      id,
+      participant
+    ].filter(Boolean).join('_');
+
+    const wrapped = {
+      raw,
+      key: raw.key,
+      from: remoteJid,
+      to: fromMe ? remoteJid : (this.socket.user?.id || ''),
+      author: participant || remoteJid,
+      chatId: remoteJid,
+      fromMe,
+      body: String(getMessageText(content) || ''),
+      type: type.replace(/Message$/, '').toLowerCase(),
+      timestamp: Number(raw.messageTimestamp || 0),
+      hasMedia,
+      isStatus: remoteJid === 'status@broadcast',
+      id: {
+        id,
+        remote: remoteJid,
+        participant,
+        _serialized: serialized
+      },
+      _data: {
+        id: { id, remote: remoteJid, participant, _serialized: serialized },
+        from: remoteJid,
+        to: fromMe ? remoteJid : (this.socket.user?.id || ''),
+        author: participant || remoteJid,
+        isStatus: remoteJid === 'status@broadcast'
+      },
+      rawData: raw.message
+    };
+
+    wrapped.reply = async text => this.socket.sendMessage(
+      remoteJid,
+      { text: String(text ?? '') },
+      { quoted: raw }
+    );
+
+    wrapped.react = async emoji => this.socket.sendMessage(
+      remoteJid,
+      { react: { text: String(emoji || ''), key: raw.key } }
+    );
+
+    wrapped.getChat = async () => ({
+      sendSeen: async () => this.readMessages([raw.key])
+    });
+
+    wrapped.downloadMedia = async () => {
+      if (!hasMedia || typeof this.baileys.downloadMediaMessage !== 'function') {
+        return null;
+      }
+      const buffer = await this.baileys.downloadMediaMessage(
+        raw,
+        'buffer',
+        {},
+        {
+          logger: this.logger,
+          reuploadRequest: this.socket.updateMediaMessage
+        }
+      );
+      if (!buffer) return null;
+      const mediaContent = content[type] || {};
+      return {
+        mimetype: mediaContent.mimetype || 'application/octet-stream',
+        data: Buffer.from(buffer).toString('base64'),
+        filename: mediaContent.fileName || `wa-autobot-${id || Date.now()}`
+      };
+    };
+
+    if (wrapped.isStatus) {
+      this.statusMessages.push(wrapped);
+      if (this.statusMessages.length > 200) this.statusMessages.shift();
+    }
+
+    return wrapped;
+  }
+
+  async sendMessage(jid, content, options = {}) {
+    const destination = String(jid || '');
+    if (!destination) throw new Error('WhatsApp destination JID is required.');
+
+    let payload;
+    if (typeof content === 'string') {
+      const mentions = (options.mentions || []).map(toWhatsAppJid);
+      payload = { text: content, ...(mentions.length ? { mentions } : {}) };
+    } else if (Buffer.isBuffer(content)) {
+      payload = { document: content, fileName: 'file.bin' };
+    } else if (content && typeof content === 'object' && typeof content.data === 'string') {
+      const buffer = Buffer.from(content.data, 'base64');
+      const mimetype = content.mimetype || 'application/octet-stream';
+      const caption = options.caption || content.caption;
+      const mentions = (options.mentions || content.mentions || []).map(toWhatsAppJid);
+      const common = { mimetype, ...(caption ? { caption } : {}), ...(mentions.length ? { mentions } : {}) };
+
+      if (mimetype.startsWith('image/')) payload = { image: buffer, ...common };
+      else if (mimetype.startsWith('video/')) payload = { video: buffer, ...common };
+      else if (mimetype.startsWith('audio/')) payload = { audio: buffer, ptt: false, ...common };
+      else payload = { document: buffer, fileName: content.filename || 'attachment', ...common };
+    } else if (content && typeof content === 'object') {
+      payload = { ...content };
+      if (options.mentions && !payload.mentions) payload.mentions = options.mentions.map(toWhatsAppJid);
+    } else {
+      payload = { text: String(content ?? '') };
+    }
+
+    return this.socket.sendMessage(destination, payload, options.quoted ? { quoted: options.quoted } : undefined);
+  }
+
+  async readMessages(keys) {
+    if (!Array.isArray(keys) || !keys.length) return false;
+    await this.socket.readMessages(keys);
+    return true;
+  }
+
+  async sendSeen(jid) {
+    const target = String(jid || '');
+    const key = this.statusMessages.find(item => item.from === target)?.raw?.key;
+    if (!key) return false;
+    return this.readMessages([key]);
+  }
+
+  async getContactById(jid) {
+    const target = toWhatsAppJid(jid);
+    return {
+      id: { _serialized: target },
+      block: async () => this.socket.updateBlockStatus(target, 'block'),
+      unblock: async () => this.socket.updateBlockStatus(target, 'unblock')
+    };
+  }
+
+  async getChats() {
+    return [{
+      id: { _serialized: 'status@broadcast', user: 'status' },
+      fetchMessages: async () => this.getStatusMessages()
+    }];
+  }
+
+  async getBroadcastById() {
+    return { msgs: this.getStatusMessages() };
+  }
+
+  async destroy() {
+    try {
+      this.socket.end(new Error('Socket closed by WA-AutoBot; authentication files preserved.'));
+    } catch (_) {}
+  }
+
+  async logout() {
+    return this.socket.logout();
+  }
+}
+
+module.exports = {
+  BaileysClientAdapter,
+  getMessageContent,
+  getMessageType,
+  getMessageText,
+  toWhatsAppJid
+};
