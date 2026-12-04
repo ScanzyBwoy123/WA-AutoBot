@@ -49,7 +49,7 @@ Bot-Hosting documents that deployment files live under `/home/container`, are ba
 5. Confirm the admin login works and that protected API routes reject unauthenticated requests.
 6. Check the console for Puppeteer/Chromium launch prerequisites before enabling WhatsApp.
 
-The public HTTPS domain is needed for the browser dashboard/API. A WhatsApp bot's outbound connection itself does not require a public domain. The GitHub Pages workflow is a separate frontend deployment; if using that copy instead, set `VITE_API_URL` to the Bot-Hosting API origin before building.
+The public HTTPS domain is needed for the browser dashboard/API. A WhatsApp bot's outbound connection itself does not require a public domain. The GitHub Pages workflow is a separate frontend deployment; if using that copy instead, add a GitHub Actions repository variable named `WA_AUTOBOT_API_URL` with the full Bot-Hosting API origin, for example `https://your-deployment.apps.bot-hosting.cloud/api`. The Pages workflow passes it to Vite as `VITE_API_URL`.
 
 ## 5. Chromium compatibility is a required gate
 
