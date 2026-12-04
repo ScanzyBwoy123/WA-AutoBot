@@ -6,6 +6,65 @@ const path = require('path');
 const commands = new Map();
 const COMMANDS_DIR = __dirname;
 
+const aliasOwners = new Map();
+
+const BUILT_IN_COMMANDS = new Set([
+  'menu', 'help', 'ping', 'status', 'autoview', 'autolike',
+  'reaction', 'react', 'viewstatus', 'pairstatus', 'pair',
+  'paircode', 'connect', 'disconnect', 'logout', 'settings',
+  'account', 'trial', 'subscribe', 'info', 'restart', 'reload',
+  'autoviewstatus', 'autolikestatus'
+]);
+
+function registerExternalCommand(commandModule, file, reload = false) {
+  let name =
+    commandModule.name ||
+    commandModule.command ||
+    path.basename(file, '.js');
+
+  name = normalizeCommandName(name);
+  if (!name || BUILT_IN_COMMANDS.has(name)) return 0;
+
+  if (commands.has(name) && aliasOwners.has(name)) {
+    console.log(`ℹ️ Command name collision: .${name} is already an alias.`);
+    return 0;
+  }
+
+  if (commands.has(name) && !reload) {
+    console.log(`ℹ️ Command already registered: .${name} — keeping existing command.`);
+    return 0;
+  }
+
+  commands.set(name, commandModule);
+  let registered = 1;
+
+  const aliases = Array.isArray(commandModule.aliases)
+    ? commandModule.aliases
+    : [];
+
+  for (const rawAlias of aliases) {
+    const alias = normalizeCommandName(rawAlias);
+    if (!alias || alias === name || BUILT_IN_COMMANDS.has(alias)) {
+      if (alias && BUILT_IN_COMMANDS.has(alias)) {
+        console.log(`ℹ️ Alias collision: .${alias} is reserved by a built-in command.`);
+      }
+      continue;
+    }
+
+    const existingOwner = aliasOwners.get(alias);
+    if (commands.has(alias) && existingOwner !== name) {
+      console.log(`ℹ️ Alias collision: .${alias} is already registered — keeping existing command.`);
+      continue;
+    }
+
+    commands.set(alias, commandModule);
+    aliasOwners.set(alias, name);
+    registered++;
+  }
+
+  return registered;
+}
+
 /*
 |--------------------------------------------------------------------------
 | NORMALIZE
@@ -63,32 +122,15 @@ function loadCommands() {
         continue;
       }
 
-      let name =
-        commandModule.name ||
-        commandModule.command ||
-        path.basename(file, '.js');
-
-      name = normalizeCommandName(name);
-
-      if (!name) {
-        continue;
-      }
-
-      if (commands.has(name)) {
-        console.log(
-          `ℹ️ Command already registered: .${name} — keeping existing command.`
-        );
-        continue;
-      }
-
-      commands.set(
-        name,
-        commandModule
+      const registered = registerExternalCommand(
+        commandModule,
+        file,
+        false
       );
 
-      console.log(
-        `✅ Command loaded: .${name}`
-      );
+      if (registered) {
+        console.log(`✅ Command and aliases loaded from ${file} (${registered}).`);
+      }
 
     } catch (error) {
       console.error(
@@ -1163,6 +1205,67 @@ async function viewStatusCommand(
 
 /*
 |--------------------------------------------------------------------------
+| PAIR STATUS COMMAND
+|--------------------------------------------------------------------------
+*/
+
+async function pairStatusCommand(context = {}) {
+  const phone = String(context?.phone || '').replace(/\\D/g, '');
+
+  if (!phone) {
+    return '❌ Could not identify the WhatsApp account.';
+  }
+
+  try {
+    const accountService =
+      context?.multiAccountService ||
+      context?.accountService;
+
+    let result = null;
+    if (typeof accountService?.getStatus === 'function') {
+      result = await accountService.getStatus(phone);
+    } else if (typeof accountService?.getAccountStatus === 'function') {
+      result = await accountService.getAccountStatus(phone);
+    } else {
+      result = await callService(
+        context,
+        ['getStatus', 'getAccountStatus'],
+        [phone]
+      );
+    }
+
+    if (!result || result.exists === false) {
+      return '❌ WhatsApp account was not found.';
+    }
+
+    const connected = result.connected === true;
+    const connecting = result.connecting === true;
+    const connection = connected
+      ? 'Connected ✅'
+      : connecting
+        ? 'Pairing/connection in progress ⏳'
+        : 'Not connected 🛑';
+
+    const pairingState = connected
+      ? 'Completed'
+      : connecting
+        ? 'Pending'
+        : 'Not started';
+
+    return (
+      '🔐 *PAIRING STATUS*\\n\\n' +
+      `📱 Account: ${phone}\\n` +
+      `🔗 Connection: ${connection}\\n` +
+      `📋 Pairing: ${pairingState}\\n` +
+      `🧾 Account plan: ${result.status || 'Unknown'}`
+    );
+  } catch (error) {
+    return `❌ Pairing status error: ${error?.message || 'Unknown error'}`;
+  }
+}
+
+/*
+|--------------------------------------------------------------------------
 | PAIR COMMAND
 |--------------------------------------------------------------------------
 */
@@ -2020,8 +2123,8 @@ commands.set(
   'pairstatus',
   {
     name: 'pairstatus',
-    description: 'Pair WhatsApp account',
-    execute: pairCommand
+    description: 'Show WhatsApp pairing and connection state',
+    execute: pairStatusCommand
   }
 );
 
@@ -2363,68 +2466,11 @@ async function reloadCommand(
           continue;
         }
 
-        let name =
-          commandModule.name ||
-          commandModule.command ||
-          path.basename(
-            file,
-            '.js'
-          );
-
-        name =
-          normalizeCommandName(
-            name
-          );
-
-        if (!name) {
-          continue;
-        }
-
-        /*
-         * Never replace built-in handlers.
-         * This is important for the corrected
-         * Auto View and Auto Like commands.
-         */
-
-        const builtInCommands = [
-          'menu',
-          'help',
-          'ping',
-          'status',
-          'autoview',
-          'autolike',
-          'reaction',
-          'react',
-          'viewstatus',
-          'pair',
-          'pairstatus',
-          'paircode',
-          'connect',
-          'disconnect',
-          'logout',
-          'settings',
-          'account',
-          'trial',
-          'subscribe',
-          'info',
-          'restart',
-          'reload'
-        ];
-
-        if (
-          builtInCommands.includes(
-            name
-          )
-        ) {
-          continue;
-        }
-
-        commands.set(
-          name,
-          commandModule
+        loaded += registerExternalCommand(
+          commandModule,
+          file,
+          true
         );
-
-        loaded++;
 
       } catch (error) {
         console.error(
@@ -2550,6 +2596,8 @@ module.exports = {
   viewStatusCommand,
 
   pairCommand,
+
+  pairStatusCommand,
 
   pairCodeCommand,
 
