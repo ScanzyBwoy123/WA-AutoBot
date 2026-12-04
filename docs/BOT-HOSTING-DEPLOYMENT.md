@@ -12,7 +12,7 @@ Use an **Application** deployment connected to:
 - Entry file: **`backend/server.js`**
 - Start command: leave the runtime's **Default** command in place initially.
 
-The repository root `package.json` installs the backend dependencies through its postinstall script. The Node.js runtime installs the root package before starting the entry file.
+The repository root `package.json` postinstall installs backend dependencies, installs frontend dependencies, and builds the React dashboard into `frontend/dist`. The Node.js runtime installs the root package before starting the entry file. The backend serves that built dashboard from the same origin, so the dashboard's default `/api` URL points to this backend.
 
 Do not select a Docker runtime or assume the repository's `Dockerfile` is used by a standard Node.js Application deployment. The Dockerfile installs system Chromium with apt; that installation only applies when a platform actually builds the Dockerfile.
 
@@ -49,7 +49,7 @@ Bot-Hosting documents that deployment files live under `/home/container`, are ba
 5. Confirm the admin login works and that protected API routes reject unauthenticated requests.
 6. Check the console for Puppeteer/Chromium launch prerequisites before enabling WhatsApp.
 
-The public HTTPS domain is needed for the browser dashboard/API. A WhatsApp bot's outbound connection itself does not require a public domain.
+The public HTTPS domain is needed for the browser dashboard/API. A WhatsApp bot's outbound connection itself does not require a public domain. The GitHub Pages workflow is a separate frontend deployment; if using that copy instead, set `VITE_API_URL` to the Bot-Hosting API origin before building.
 
 ## 5. Chromium compatibility is a required gate
 
