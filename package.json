@@ -6,7 +6,7 @@
     "node": ">=22 <23"
   },
   "scripts": {
-    "postinstall": "npm --prefix backend install --omit=dev && npm --prefix frontend install && npm --prefix frontend run build",
+    "postinstall": "PUPPETEER_SKIP_DOWNLOAD=true npm --prefix backend install --omit=dev && npm --prefix frontend install && npm --prefix frontend run build",
     "start": "npm --prefix backend start",
     "test": "node --test backend/tests/*.test.js"
   }
