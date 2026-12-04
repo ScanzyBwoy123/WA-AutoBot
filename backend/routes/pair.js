@@ -9,17 +9,43 @@ const multiAccountWhatsApp =
   require('../services/multiAccountWhatsAppService');
 
 /*
- * TEMPORARILY PAUSE NEW REGISTRATIONS.
- * Registration will reopen after trial and
- * browser startup corrections are complete.
+ * Register an account for the administrator-controlled pairing flow.
+ * The route is protected by requireAdmin in server.js.
  */
 router.post('/register', (req, res) => {
-  return res.status(503).json({
-    success: false,
-    paused: true,
-    message:
-      'New registrations are temporarily paused while WA-AutoBot is being tested.'
-  });
+  try {
+    const phone = multiAccountService.normalizeNumber(req.body?.phone || '');
+
+    if (!multiAccountService.isValidPhoneNumber(phone)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Enter a valid WhatsApp phone number in international format.'
+      });
+    }
+
+    const result = multiAccountService.createAccount(phone);
+
+    if (!result.success) {
+      return res.status(400).json({
+        success: false,
+        message: result.message || 'Unable to register this account.'
+      });
+    }
+
+    return res.status(result.existing ? 200 : 201).json({
+      success: true,
+      existing: result.existing === true,
+      data: {
+        account: multiAccountService.getPublicAccount(phone)
+      }
+    });
+  } catch (error) {
+    console.error('[Pair API] Registration error:', error?.stack || error);
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to register this account.'
+    });
+  }
 });
 
 /*
