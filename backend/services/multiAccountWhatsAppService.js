@@ -172,10 +172,13 @@ class MultiAccountWhatsAppService {
   }
 
   isRevokeProtocolMessage(raw, baileys) {
-    const protocol = raw?.message?.protocolMessage;
+    const normalizedContent = typeof baileys?.normalizeMessageContent === 'function'
+      ? baileys.normalizeMessageContent(raw?.message)
+      : raw?.message;
+    const protocol = normalizedContent?.protocolMessage || raw?.message?.protocolMessage;
     if (!protocol?.key) return false;
     const revokeType = baileys?.proto?.Message?.ProtocolMessage?.Type?.REVOKE;
-    return protocol.type === revokeType ||
+    return (revokeType !== undefined && revokeType !== null && protocol.type === revokeType) ||
       protocol.type === 'REVOKE' ||
       String(protocol.type || '').toUpperCase() === 'REVOKE';
   }
@@ -183,7 +186,7 @@ class MultiAccountWhatsAppService {
   isRevokeMessageUpdate(item, baileys) {
     const stubType = item?.update?.messageStubType;
     const revokeType = baileys?.WAMessageStubType?.REVOKE;
-    return stubType === revokeType ||
+    return (revokeType !== undefined && revokeType !== null && stubType === revokeType) ||
       stubType === 'REVOKE' ||
       String(stubType || '').toUpperCase() === 'REVOKE';
   }
@@ -338,9 +341,15 @@ class MultiAccountWhatsAppService {
       if (event?.type !== 'notify') return;
       for (const raw of event.messages || []) {
         if (this.isRevokeProtocolMessage(raw, baileys)) {
+          const normalizedContent = typeof baileys?.normalizeMessageContent === 'function'
+            ? baileys.normalizeMessageContent(raw.message)
+            : raw.message;
+          const protocolKey =
+            normalizedContent?.protocolMessage?.key ||
+            raw.message?.protocolMessage?.key;
           await this.handleMessageRevokeKey(
             phone,
-            raw.message.protocolMessage.key,
+            protocolKey,
             'messages.upsert protocolMessage'
           );
           continue;
