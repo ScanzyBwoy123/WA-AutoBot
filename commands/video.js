@@ -4,7 +4,7 @@ const videoSearchService = require('../backend/services/videoSearchService');
 const authorizedMediaService = require('../backend/services/authorizedMediaService');
 
 async function execute(context = {}, args = []) {
-  const query = (Array.isArray(args) ? args : String(args || '').trim().split(/\\s+/))
+  const query = (Array.isArray(args) ? args : String(args || '').trim().split(/\s+/))
     .filter(Boolean)
     .join(' ')
     .trim();
@@ -24,8 +24,7 @@ async function execute(context = {}, args = []) {
     console.error('[Video] Authorized media delivery failed:', error?.stack || error);
   }
 
-  // YouTube search is retained for discovery, but a YouTube watch URL is
-  // never treated as permission or a direct downloadable media file.
+  // YouTube watch URLs are discovery results, not permission or direct media files.
   try {
     const videos = await videoSearchService.searchVideo(query, 5);
     if (!videos.length) {
