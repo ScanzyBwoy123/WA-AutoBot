@@ -22,12 +22,12 @@ class MultiAccountWhatsAppService {
     this.retryAttempts = new Map();
     this.maxRetries = 5;
     this.commandRouter = null;
-    this.sessionsDir = path.join(
-      process.env.WA_BAILEYS_DATA_DIR ||
-      process.env.WA_DATA_DIR ||
-      process.cwd(),
-      '.baileys_multi_accounts'
-    );
+    this.sessionsDir = process.env.WA_BAILEYS_DATA_DIR
+      ? path.resolve(process.env.WA_BAILEYS_DATA_DIR)
+      : path.join(
+          process.env.WA_DATA_DIR || process.cwd(),
+          '.baileys_multi_accounts'
+        );
     this.baileysPromise = null;
     fs.mkdirSync(this.sessionsDir, { recursive: true });
     console.log('[MultiAccountWhatsApp] Baileys transport initialized');
