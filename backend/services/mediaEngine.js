@@ -6,7 +6,6 @@
  * Responsible for media-related WhatsApp automation.
  *
  * Current feature:
- * - View-once media detection
  * - View-once message detection
  * - Owner notification without copying protected content
  */
