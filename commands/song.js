@@ -1,27 +1,43 @@
+'use strict';
+
 const db = require('../backend/database/db');
+const authorizedMediaService = require('../backend/services/authorizedMediaService');
 
 module.exports = {
   name: 'song',
   aliases: ['music'],
   category: 'Media',
-  description: 'Search for a song using the configured media provider',
+  description: 'Find and send an authorized downloadable song',
 
-  async execute(context, args = []) {
-    const query = (Array.isArray(args) ? args : []).join(' ').trim();
+  async execute(context = {}, args = []) {
+    const query = (Array.isArray(args) ? args : String(args || '').trim().split(/\\s+/))
+      .filter(Boolean)
+      .join(' ')
+      .trim();
 
     if (!query) {
       return '⚠️ Usage: .song <song name>';
     }
 
-    if (!process.env.MEDIA_API_KEY) {
-      db.logActivity(
-        `Song search requested: ${query}`,
-        'info'
-      );
+    db.logActivity('Song media requested: ' + query, 'info');
 
-      return `🎵 Song search received: "${query}"\n\nA licensed media provider API key is not configured yet. Add MEDIA_API_KEY to the backend environment before enabling media results.`;
+    try {
+      const result = await authorizedMediaService.deliverMedia(context, query, 'audio');
+      if (!result) {
+        return '🎵 No downloadable audio with an explicit supported license was found for "' +
+          query + '". No unlicensed copy was downloaded. Try a different title or artist.';
+      }
+
+      return '🎵 *AUDIO SENT*
+
+' + result.title + '
+Artist/creator: ' +
+        result.creator + '
+The playable audio was sent to this chat.';
+    } catch (error) {
+      console.error('[Song] Authorized media delivery failed:', error?.stack || error);
+      return '🎵 Song delivery could not be completed: ' +
+        (error?.message || 'Media source unavailable.') + '\nPlease try again later.';
     }
-
-    return `🎵 Searching for "${query}" using the configured media provider...`;
   }
 };
