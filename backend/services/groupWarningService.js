@@ -6,7 +6,7 @@ const groupManagementService = require('./groupManagementService');
 
 class GroupWarningService {
   constructor() {
-    this.file = path.join(
+    this.file = process.env.WA_GROUP_WARNINGS_FILE || path.join(
       process.env.WA_DATA_DIR || process.cwd(),
       'group-warnings.json'
     );
