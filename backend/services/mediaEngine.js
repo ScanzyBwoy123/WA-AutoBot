@@ -7,8 +7,8 @@
  *
  * Current feature:
  * - View-once media detection
- * - View-once media downloading
- * - Forward recovered media to the owner
+ * - View-once message detection
+ * - Owner notification without copying protected content
  */
 
 class MediaEngine {
@@ -126,115 +126,15 @@ class MediaEngine {
     }
   }
 
-  async handleViewOnce(
-    phone,
-    message,
-    ownerJid
-  ) {
-    const normalized =
-      this.normalizePhone(phone);
-
-    if (!message) {
-      return {
-        success: false,
-        message: 'Message unavailable.'
-      };
-    }
-
+  async handleViewOnce(phone, message) {
     if (!this.isViewOnce(message)) {
-      return {
-        success: false,
-        message: 'Message is not view-once media.'
-      };
+      return { success: false, message: 'Message is not view-once media.' };
     }
-
-    if (message.hasMedia !== true) {
-      return {
-        success: false,
-        message: 'View-once message has no media.'
-      };
-    }
-
-    const client =
-      this.getClient(normalized);
-
-    if (!client) {
-      return {
-        success: false,
-        message: 'WhatsApp client unavailable.'
-      };
-    }
-
-    if (!ownerJid) {
-      return {
-        success: false,
-        message: 'Owner WhatsApp account unavailable.'
-      };
-    }
-
-    try {
-      console.log(
-        `[MediaEngine] View-once media detected for ${normalized}`
-      );
-
-      const media =
-        await message.downloadMedia();
-
-      if (!media) {
-        return {
-          success: false,
-          message: 'Unable to download view-once media.'
-        };
-      }
-
-      const sender =
-        message.author ||
-        message.from ||
-        '';
-
-      const senderNumber =
-        String(sender)
-          .split('@')[0];
-
-      const caption =
-        `📸 *VIEW-ONCE RECOVERED*\n\n` +
-        `👤 *Sender:* @${senderNumber}`;
-
-      await client.sendMessage(
-        ownerJid,
-        media,
-        {
-          caption,
-          mentions:
-            sender
-              ? [sender]
-              : []
-        }
-      );
-
-      console.log(
-        `[MediaEngine] View-once media forwarded for ${normalized}`
-      );
-
-      return {
-        success: true,
-        forwarded: true
-      };
-    } catch (error) {
-      console.error(
-        `[MediaEngine] View-once handling failed for ${normalized}:`,
-        error.message
-      );
-
-      return {
-        success: false,
-        message:
-          error.message ||
-          'View-once handling failed.'
-      };
-    }
-  }
-}
+    return {
+      success: false,
+      message: 'View-once content is not downloaded, copied, or forwarded.'
+    };
+  }}
 
 module.exports =
   new MediaEngine();
