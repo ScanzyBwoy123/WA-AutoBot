@@ -18,7 +18,7 @@ const deploymentConfig = {
     autoViewStatus: true,
     autoLikeStatus: true,
     antiDelete: true,
-    adminProtection: false,
+    adminProtection: true,
     apiAuthentication: true,
     browserValidated: false
   },
