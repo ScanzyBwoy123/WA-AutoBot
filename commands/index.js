@@ -169,45 +169,18 @@ async function callService(
 */
 
 async function menuCommand() {
-  const names =
-    getCommandNames().filter(
-      name => name !== 'menu'
-    );
+  const names = getCommandNames().filter(
+    name => name !== 'menu'
+  );
 
   if (!names.length) {
-    return (
-      '🤖 *WA-AutoBot*\n\n' +
-      '❌ No commands are loaded.'
-    );
+    return '🤖 *WA-AutoBot*\\n\\n❌ No commands are loaded.';
   }
 
-  let output =
-    '🤖 *WA-AutoBot COMMANDS*\n\n';
-
-  for (const name of names) {
-    const command =
-      commands.get(name);
-
-    const description =
-      command?.description ||
-      command?.desc ||
-      '';
-
-    output +=
-      `• *.${name}*` +
-      (
-        description
-          ? ` — ${description}`
-          : ''
-      ) +
-      '\n';
-  }
-
-  output +=
-    '\n━━━━━━━━━━━━━━━━━━\n' +
-    '💡 Commands must start with "."';
-
-  return output;
+  return (
+    '🤖 *WA-AutoBot COMMANDS*\\n\\n' +
+    names.map(name => `• *.${name}*`).join('\\n')
+  );
 }
 
 /*
