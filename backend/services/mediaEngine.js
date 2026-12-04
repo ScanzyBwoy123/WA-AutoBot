@@ -112,9 +112,9 @@ class MediaEngine {
     try {
       await client.sendMessage(
         ownerJid,
-        '📸 *VIEW-ONCE MESSAGE RECEIVED*\\n\\n' +
-        '👤 Sender: @' + senderNumber + '\\n' +
-        '📁 Type: ' + mediaType + '\\n\\n' +
+        '📸 *VIEW-ONCE MESSAGE RECEIVED*\n\n' +
+        '👤 Sender: @' + senderNumber + '\n' +
+        '📁 Type: ' + mediaType + '\n\n' +
         '🔒 The message was detected, but its view-once content was not downloaded or copied.',
         { mentions: sender.includes('@') ? [sender] : [] }
       );
