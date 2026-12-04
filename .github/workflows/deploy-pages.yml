@@ -28,6 +28,7 @@ jobs:
         working-directory: frontend
         env:
           VITE_API_URL: ${{ vars.WA_AUTOBOT_API_URL }}
+          VITE_BASE_PATH: /WA-AutoBot/
         run: npm run build
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
