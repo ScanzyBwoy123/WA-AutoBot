@@ -4,21 +4,22 @@ const deploymentConfig = {
   version: '1.0.0',
 
   deployment: {
-    platform: 'Render',
-    status: 'ready'
+    platform: 'Bot-Hosting.net (planned)',
+    status: 'requires-configuration-and-testing'
   },
 
   pairing: {
-    enabled: true,
+    enabled: false,
     method: 'phone',
-    showPairingCode: true
+    showPairingCode: false
   },
 
   features: {
     autoViewStatus: true,
     autoLikeStatus: true,
     antiDelete: true,
-    adminProtection: false
+    adminProtection: true,
+    browserValidated: false
   },
 
   bot: {
