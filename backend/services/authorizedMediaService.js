@@ -65,7 +65,7 @@ function findPlayableFile(files, kind) {
     const name = String(file?.name || '');
     if (!allowed.test(name)) return false;
     if (file.source && file.source !== 'original') return false;
-    if (file.private === 'true' || file.restricted === 'true') return false;
+    if (file.private === true || file.private === 'true' || file.restricted === true || file.restricted === 'true') return false;
     const size = Number(file.size || 0);
     const limit = kind === 'video' ? MAX_VIDEO_BYTES : MAX_AUDIO_BYTES;
     return !size || size <= limit;
