@@ -13,7 +13,7 @@ module.exports = {
 
   description: 'View current bot configuration',
 
-  async execute(args, context) {
+  async execute(context = {}, args = []) {
     try {
       const settings = db.getSettings();
 
