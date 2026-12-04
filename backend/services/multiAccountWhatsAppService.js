@@ -486,6 +486,7 @@ class MultiAccountWhatsAppService {
     }
 
     this.connecting.add(normalized);
+    this.manualDisconnects.delete(normalized);
     this.errors.delete(normalized);
 
     const existing = this.getClient(normalized);
