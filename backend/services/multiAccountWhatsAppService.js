@@ -155,6 +155,7 @@ class MultiAccountWhatsAppService {
 
   async cacheMessage(phone, message) {
     try {
+      if (!multiAccountService.getAntiDelete(phone)) return false;
       if (!message?.id?._serialized) return;
       const store = this.getMessageStore(phone);
       let media = null;
@@ -189,6 +190,7 @@ class MultiAccountWhatsAppService {
 
   async handleMessageRevoke(phone, revokedMessage) {
     try {
+      if (!multiAccountService.getAntiDelete(phone)) return false;
       const store = this.getMessageStore(phone);
       const id = revokedMessage?.id?._serialized;
       if (!id) return false;
@@ -222,6 +224,12 @@ class MultiAccountWhatsAppService {
       console.error(`[AntiDelete] Recovery failed for ${phone}:`, error?.message || error);
       return false;
     }
+  }
+
+  clearAntiDeleteCache(phone) {
+    const store = this.messageStores.get(this.normalizeNumber(phone));
+    if (store) store.clear();
+    return true;
   }
 
   getOwnerJid(phone) {
@@ -317,6 +325,7 @@ class MultiAccountWhatsAppService {
     });
 
     socket.ev.on('messages.delete', async event => {
+      if (!multiAccountService.getAntiDelete(phone)) return;
       const keys = Array.isArray(event?.keys) ? event.keys : [];
       const store = this.getMessageStore(phone);
       for (const key of keys) {
