@@ -56,11 +56,12 @@ router.post('/login', (req, res) => {
   }
 
   attempts.delete(ip);
-  setSessionCookie(res, createSession(sessionSecret));
+  const sessionToken = createSession(sessionSecret);
+  setSessionCookie(res, sessionToken);
   return res.status(200).json({
     success: true,
     authenticated: true,
-    sessionToken: createSession(sessionSecret)
+    sessionToken
   });
 });
 
