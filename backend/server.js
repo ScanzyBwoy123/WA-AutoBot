@@ -762,23 +762,29 @@ const server =
        * Start WhatsApp restoration ONLY
        * after the HTTP server is listening.
        */
-      setImmediate(() => {
-        restoreWhatsAppAccounts()
-          .then(result => {
-            console.log(
-              '[Startup] WhatsApp restoration finished:',
-              result
-            );
-          })
-          .catch(error => {
-            console.error(
-              '[Startup] WhatsApp restoration crashed:',
-              error?.stack ||
-              error?.message ||
-              error
-            );
-          });
-      });
+      if (process.env.RESTORE_WHATSAPP_ON_START === 'true') {
+        setImmediate(() => {
+          restoreWhatsAppAccounts()
+            .then(result => {
+              console.log(
+                '[Startup] WhatsApp restoration finished:',
+                result
+              );
+            })
+            .catch(error => {
+              console.error(
+                '[Startup] WhatsApp restoration crashed:',
+                error?.stack ||
+                error?.message ||
+                error
+              );
+            });
+        });
+      } else {
+        console.log(
+          '[Startup] WhatsApp restoration is disabled. Set RESTORE_WHATSAPP_ON_START=true only after approving session startup.'
+        );
+      }
     }
   );
 
