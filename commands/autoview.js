@@ -3,13 +3,13 @@ module.exports = {
   name: 'autoview',
   category: 'Automation',
   description: 'Automatically view WhatsApp statuses',
-  async execute(args, context) {
+  async execute(context = {}, args = []) {
     try {
       /*
        * The command router passes:
        *
-       * args    = command arguments
        * context = { client, message, phone, service, ... }
+       * args    = command arguments
        */
       const phone = String(
         context?.phone || ''
