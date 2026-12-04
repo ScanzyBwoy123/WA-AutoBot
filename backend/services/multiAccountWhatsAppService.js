@@ -517,17 +517,43 @@ class MultiAccountWhatsAppService {
 
   async requestPairingCode(phone, attempts = 3) {
     const normalized = this.normalizeNumber(phone);
-    const socket = this.getSocket(normalized);
-    if (!socket) throw new Error('Baileys socket has not been created yet.');
+    if (!normalized) throw new Error('Phone number is required.');
+
+    let socket = this.getSocket(normalized);
+    if (!socket) {
+      // The .pair command may arrive before this account has started its
+      // Baileys connection. Start it once, then wait for socket creation.
+      await this.startAccount(normalized);
+
+      const socketWaitStarted = Date.now();
+      while (!socket && Date.now() - socketWaitStarted < 20000) {
+        await this.sleep(250);
+        socket = this.getSocket(normalized);
+      }
+    }
+
+    if (!socket) {
+      throw new Error('Baileys socket is still initializing. Please try .pair again in a few seconds.');
+    }
+
     const authState = this.authStates.get(normalized);
     if (authState?.state?.creds?.registered) {
       return { success: true, connected: false, pairingCode: null, registered: true };
     }
 
+    const cachedPairingCode = this.pairingCodes.get(normalized);
+    if (cachedPairingCode) {
+      return { success: true, connected: false, pairingCode: cachedPairingCode };
+    }
+
     let lastError;
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
       try {
-        await this.waitForSocketOpen(socket, 15000);
+        const socketOpen = await this.waitForSocketOpen(socket, 15000);
+        if (!socketOpen) {
+          throw new Error('Baileys socket did not become ready in time. Please try again shortly.');
+        }
+
         const code = await socket.requestPairingCode(normalized);
         if (!code) throw new Error('Baileys returned an empty pairing code.');
 
