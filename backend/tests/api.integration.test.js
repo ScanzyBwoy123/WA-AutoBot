@@ -123,5 +123,5 @@ test('Bot-Hosting API starts, protects admin routes, and registers without start
   assert.equal(pairingData.success, true);
   assert.equal(pairingData.data.available, false);
 
-  assert.match(logs, /WhatsApp restoration is disabled/);
+  assert.match(logs, /Automatic WhatsApp account restoration is disabled/);
 });
