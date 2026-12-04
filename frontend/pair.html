@@ -3,115 +3,236 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-  <title>WA-AutoBot — Testing</title>
-
+  <meta name="theme-color" content="#07111f">
+  <meta name="description" content="Connect your WhatsApp account to WA-AutoBot using a secure pairing code.">
+  <title>Connect WhatsApp — WA-AutoBot</title>
   <style>
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: linear-gradient(135deg, #111827, #172554, #0f172a);
-      color: white;
-    }
-
-    .card {
-      width: 100%;
-      max-width: 460px;
-      padding: 35px 28px;
-      border-radius: 24px;
-      background: rgba(255,255,255,0.08);
-      border: 1px solid rgba(255,255,255,0.15);
-      backdrop-filter: blur(20px);
-      box-shadow: 0 25px 70px rgba(0,0,0,0.35);
-      text-align: center;
-    }
-
-    .logo {
-      font-size: 55px;
-      margin-bottom: 15px;
-    }
-
-    h1 {
-      margin: 0 0 12px;
-      font-size: 30px;
-    }
-
-    .subtitle {
-      color: #cbd5e1;
-      line-height: 1.7;
-    }
-
-    .notice {
-      margin-top: 25px;
-      padding: 20px;
-      border-radius: 15px;
-      background: rgba(234,179,8,0.12);
-      border: 1px solid rgba(234,179,8,0.3);
-      color: #fde68a;
-      line-height: 1.7;
-    }
-
-    .status {
-      margin-top: 20px;
-      color: #86efac;
-      font-weight: 700;
-    }
-
-    .footer {
-      margin-top: 25px;
-      color: #94a3b8;
-      font-size: 13px;
-    }
+    :root{color-scheme:dark;--bg:#07111f;--panel:#0d1b2c;--line:rgba(148,163,184,.18);--muted:#91a2b7;--text:#f4f8ff;--cyan:#45d6d0;--blue:#5b8cff;--green:#4ade80;--red:#fb7185}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;padding:28px 16px;display:grid;place-items:center;background:radial-gradient(ellipse at 15% 0%,rgba(45,212,191,.13),transparent 38%),radial-gradient(ellipse at 100% 100%,rgba(59,130,246,.15),transparent 42%),var(--bg);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--text)}
+    .shell{width:min(100%,480px)}
+    .brand{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:22px}
+    .mark{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(145deg,#1b9e9a,#3569d4);box-shadow:0 8px 28px rgba(45,212,191,.2)}
+    .mark svg{width:23px;height:23px}
+    .brand-name{font-weight:800;letter-spacing:.02em;font-size:18px}
+    .brand-sub{font-size:11px;color:var(--muted);margin-top:2px;letter-spacing:.12em;text-transform:uppercase}
+    .card{border:1px solid var(--line);border-radius:26px;padding:clamp(22px,6vw,34px);background:linear-gradient(160deg,rgba(18,36,56,.97),rgba(9,22,37,.97));box-shadow:0 28px 90px rgba(0,0,0,.38)}
+    .eyebrow{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--cyan)}
+    h1{font-size:clamp(27px,7vw,34px);letter-spacing:-.04em;line-height:1.1;margin:10px 0}
+    .intro{color:#aab8ca;line-height:1.65;font-size:14px;margin:0 0 26px}
+    label{display:block;font-size:13px;font-weight:700;margin-bottom:9px;color:#dce7f5}
+    .input-wrap{display:flex;gap:10px}
+    input{width:100%;min-width:0;border:1px solid rgba(148,163,184,.24);border-radius:13px;background:#071321;color:white;padding:15px 14px;font-size:16px;outline:none;transition:border .2s,box-shadow .2s}
+    input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(69,214,208,.12)}
+    input::placeholder{color:#62758c}
+    button{font:inherit;cursor:pointer}
+    .primary{width:100%;margin-top:14px;border:0;border-radius:13px;padding:15px 18px;color:#06131e;font-weight:800;background:linear-gradient(100deg,#55e0d0,#7aa6ff);box-shadow:0 10px 25px rgba(69,214,208,.14);transition:transform .18s,opacity .18s}
+    .primary:hover{transform:translateY(-1px)}
+    .primary:disabled{opacity:.55;cursor:wait;transform:none}
+    .hint{font-size:12px;color:#8497ad;margin-top:9px;line-height:1.5}
+    .notice{display:flex;gap:10px;padding:12px 13px;border:1px solid rgba(69,214,208,.16);background:rgba(69,214,208,.055);border-radius:13px;margin-top:20px;color:#a9bdcf;font-size:12px;line-height:1.55}
+    .notice svg{flex:0 0 17px;margin-top:1px;color:var(--cyan)}
+    .result{display:none;margin-top:22px;padding-top:22px;border-top:1px solid var(--line)}
+    .result.visible{display:block}
+    .status-line{display:flex;align-items:center;gap:9px;font-size:13px;color:#c5d2e1;margin-bottom:14px}
+    .dot{width:8px;height:8px;border-radius:50%;background:#eab308;box-shadow:0 0 0 4px rgba(234,179,8,.1)}
+    .dot.good{background:var(--green);box-shadow:0 0 0 4px rgba(74,222,128,.1)}
+    .code-box{border:1px solid rgba(91,140,255,.28);background:linear-gradient(145deg,rgba(40,75,135,.22),rgba(9,19,35,.7));border-radius:17px;padding:18px 14px;text-align:center}
+    .code-label{font-size:11px;color:#9fb4d0;text-transform:uppercase;letter-spacing:.14em;font-weight:700}
+    .code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:clamp(25px,8vw,34px);font-weight:900;letter-spacing:.2em;color:#fff;margin:12px 0 14px;min-height:38px;overflow-wrap:anywhere}
+    .copy{border:1px solid rgba(148,163,184,.24);background:rgba(255,255,255,.06);color:#e7f2ff;border-radius:10px;padding:10px 16px;font-size:12px;font-weight:700}
+    .copy:disabled{opacity:.4;cursor:not-allowed}
+    .steps{margin:18px 0 0;padding:0;list-style:none;display:grid;gap:12px}
+    .steps li{display:flex;align-items:flex-start;gap:11px;color:#aab8ca;font-size:12px;line-height:1.55}
+    .step-num{width:22px;height:22px;flex:0 0 22px;border-radius:8px;background:rgba(91,140,255,.15);color:#a9c4ff;display:grid;place-items:center;font-weight:800;font-size:11px}
+    .message{display:none;margin-top:13px;border-radius:11px;padding:11px 13px;font-size:12px;line-height:1.5}
+    .message.show{display:block}
+    .message.error{background:rgba(251,113,133,.09);border:1px solid rgba(251,113,133,.22);color:#fda4af}
+    .message.info{background:rgba(91,140,255,.09);border:1px solid rgba(91,140,255,.2);color:#bfd2ff}
+    .footer{text-align:center;color:#667b93;font-size:11px;margin-top:18px}
+    @media(max-width:390px){body{padding:18px 12px}.input-wrap{display:block}.primary{margin-top:12px}}
   </style>
 </head>
-
 <body>
-
-  <main class="card">
-
-    <div class="logo">🤖</div>
-
-    <h1>WA-AutoBot</h1>
-
-    <p class="subtitle">
-      Intelligent WhatsApp automation
-      with support for multiple accounts.
-    </p>
-
-    <div class="notice">
-      🛠️ <strong>System Under Testing</strong>
-
-      <br><br>
-
-      We are currently testing WhatsApp
-      connection stability, account sessions
-      and automation features.
-
-      <br><br>
-
-      Pairing is available only from the administrator-authenticated WA-AutoBot dashboard.
+  <main class="shell">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.5-4.2A8 8 0 1 1 20 11.5Z"/><path d="M9 9.2c.5 2 2 3.5 4 4l1-1 2 1-.5 1.8"/></svg>
+      </div>
+      <div><div class="brand-name">WA-AutoBot</div><div class="brand-sub">WhatsApp connection</div></div>
     </div>
 
-    <div class="status">
-      ● Dashboard pairing is access-controlled
-    </div>
+    <section class="card">
+      <div class="eyebrow">Customer pairing</div>
+      <h1>Connect your WhatsApp</h1>
+      <p class="intro">Enter the WhatsApp number you want to connect. We’ll generate a pairing code for you to enter in WhatsApp on your phone.</p>
 
-    <div class="footer">
-      Thank you for your patience.
-      <br>
-      WA-AutoBot Development Team
-    </div>
+      <form id="pair-form">
+        <label for="phone">WhatsApp phone number</label>
+        <div class="input-wrap">
+          <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="233XXXXXXXXX" maxlength="20" required>
+        </div>
+        <p class="hint">Include your country code. Enter digits only, for example 233XXXXXXXXX.</p>
+        <button class="primary" id="connect-btn" type="submit">Generate pairing code</button>
+      </form>
 
+      <div class="notice">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 7.8 7.5 9.5 4.3-1.7 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m9 12 2 2 4-4"/></svg>
+        <span>Only enter a number that you own or are authorized to connect. Never share your pairing code with anyone. Your account must have an active trial or subscription.</span>
+      </div>
+
+      <div id="message" class="message" role="status" aria-live="polite"></div>
+
+      <section id="result" class="result" aria-live="polite">
+        <div class="status-line"><span id="status-dot" class="dot"></span><span id="status-text">Preparing your connection…</span></div>
+        <div class="code-box">
+          <div class="code-label">Your WhatsApp pairing code</div>
+          <div id="pairing-code" class="code">Waiting…</div>
+          <button id="copy-btn" class="copy" type="button" disabled>Copy pairing code</button>
+        </div>
+        <ol class="steps">
+          <li><span class="step-num">1</span><span>Open WhatsApp on the phone that uses the number you entered.</span></li>
+          <li><span class="step-num">2</span><span>Open <strong>Settings → Linked Devices</strong>.</span></li>
+          <li><span class="step-num">3</span><span>Choose <strong>Link a Device</strong>, then choose the option to link with a phone number and enter the code above.</span></li>
+        </ol>
+      </section>
+    </section>
+    <div class="footer">WA-AutoBot · Public customer pairing</div>
   </main>
 
+  <script>
+    const form = document.getElementById('pair-form');
+    const phoneInput = document.getElementById('phone');
+    const connectButton = document.getElementById('connect-btn');
+    const resultPanel = document.getElementById('result');
+    const codeNode = document.getElementById('pairing-code');
+    const copyButton = document.getElementById('copy-btn');
+    const statusText = document.getElementById('status-text');
+    const statusDot = document.getElementById('status-dot');
+    const messageNode = document.getElementById('message');
+    let activePhone = '';
+    let polling = false;
+    let currentCode = '';
+
+    const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const api = async (path, options = {}) => {
+      const response = await fetch('/api/public-pair' + path, {
+        ...options,
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+        cache: 'no-store'
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.success === false) {
+        throw new Error(data.message || 'Request failed. Please try again.');
+      }
+      return data;
+    };
+
+    function showMessage(text, type = 'info') {
+      messageNode.textContent = text;
+      messageNode.className = 'message show ' + type;
+    }
+    function clearMessage() {
+      messageNode.textContent = '';
+      messageNode.className = 'message';
+    }
+    function showCode(code) {
+      currentCode = String(code || '');
+      codeNode.textContent = currentCode || 'Waiting…';
+      copyButton.disabled = !currentCode;
+    }
+    function setStatus(text, connected = false) {
+      statusText.textContent = text;
+      statusDot.classList.toggle('good', connected);
+    }
+
+    async function checkStatus(phone) {
+      const result = await api('/status/' + encodeURIComponent(phone));
+      const state = result.data || {};
+      if (state.connected) {
+        showCode('');
+        setStatus('WhatsApp connected successfully', true);
+        connectButton.disabled = false;
+        connectButton.textContent = 'Connected';
+        polling = false;
+        return true;
+      }
+      if (state.pairingCode) showCode(state.pairingCode);
+      setStatus(state.pairingCode ? 'Pairing code ready — complete the steps in WhatsApp' : 'Waiting for WhatsApp pairing code…');
+      return false;
+    }
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (polling) return;
+      const phone = phoneInput.value.replace(/\D/g, '');
+      if (phone.length < 8 || phone.length > 15) {
+        showMessage('Enter a valid phone number with its country code.', 'error');
+        return;
+      }
+      activePhone = phone;
+      polling = true;
+      currentCode = '';
+      showCode('');
+      clearMessage();
+      resultPanel.classList.add('visible');
+      setStatus('Registering your number…');
+      connectButton.disabled = true;
+      connectButton.textContent = 'Preparing…';
+
+      try {
+        await api('/register', {
+          method: 'POST',
+          body: JSON.stringify({ phone })
+        });
+        setStatus('Starting WhatsApp connection…');
+        const started = await api('/start/' + encodeURIComponent(phone), { method: 'POST' });
+        if (started.pairingCode) showCode(started.pairingCode);
+        if (started.connected) {
+          setStatus('WhatsApp connected successfully', true);
+          connectButton.textContent = 'Connected';
+          polling = false;
+          return;
+        }
+
+        setStatus(currentCode ? 'Pairing code ready — complete the steps in WhatsApp' : 'Waiting for WhatsApp pairing code…');
+        showMessage('Keep this page open while WhatsApp prepares your pairing code.', 'info');
+        for (let attempt = 0; attempt < 100 && polling; attempt += 1) {
+          await sleep(3000);
+          if (!polling) break;
+          const connected = await checkStatus(phone);
+          if (connected) break;
+        }
+        if (polling) {
+          polling = false;
+          setStatus('Pairing is taking longer than expected. You can try again.');
+          showMessage('No connection was confirmed yet. Try generating a new code.', 'error');
+        }
+      } catch (error) {
+        polling = false;
+        setStatus('Pairing could not be started');
+        showMessage(error.message, 'error');
+      } finally {
+        connectButton.disabled = false;
+        if (connectButton.textContent !== 'Connected') connectButton.textContent = 'Generate pairing code';
+      }
+    });
+
+    copyButton.addEventListener('click', async () => {
+      if (!currentCode) return;
+      try {
+        await navigator.clipboard.writeText(currentCode);
+        copyButton.textContent = 'Copied';
+      } catch (_) {
+        const range = document.createRange();
+        range.selectNodeContents(codeNode);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        showMessage('Select and copy the highlighted pairing code.', 'info');
+      }
+      setTimeout(() => { copyButton.textContent = 'Copy pairing code'; }, 1800);
+    });
+  </script>
 </body>
 </html>
