@@ -53,7 +53,7 @@ export default function Deployment() {
     autoView: true,
     autoLike: true,
     antiDelete: true,
-    adminProtection: false,
+    adminProtection: true,
   });
   useEffect(() => {
     const savedPhone =
@@ -222,6 +222,7 @@ export default function Deployment() {
       });
   }
   function toggleFeature(name) {
+    if (name === 'adminProtection') return;
     setFeatures(current => ({
       ...current,
       [name]: !current[name],
