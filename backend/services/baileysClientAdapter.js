@@ -107,6 +107,8 @@ class BaileysClientAdapter extends EventEmitter {
       type: type.replace(/Message$/, '').toLowerCase(),
       timestamp: Number(raw.messageTimestamp || 0),
       hasMedia,
+      isViewOnce: viewOnce,
+      mediaType: type.replace(/Message$/, '').toLowerCase(),
       isStatus: remoteJid === 'status@broadcast',
       id: {
         id,
