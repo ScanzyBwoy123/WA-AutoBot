@@ -287,6 +287,11 @@ class MultiAccountWhatsAppService {
         await this.cacheMessage(phone, message);
 
         if (!message.fromMe) {
+          if (mediaEngine.isViewOnce(message)) {
+            const account = multiAccountService.getAccount(phone);
+            const ownerJid = account?.ownerJid || this.getOwnerJid(phone);
+            await mediaEngine.handleIncomingMessage(phone, message, ownerJid);
+          }
           try {
             const adminProtection = require('./adminProtection');
             const account = multiAccountService.getAccount(phone);
