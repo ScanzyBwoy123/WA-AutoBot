@@ -52,6 +52,8 @@ const fs = require('fs');
 
 const pairRouter =
   require('./routes/pair');
+const publicPairRouter =
+  require('./routes/publicPair');
 const authRouter = require('./routes/auth');
 const { requireAdmin } = require('./middleware/adminAuth');
 
@@ -73,6 +75,8 @@ app.get('/pair', (req, res) => {
 });
 
 app.use('/api/auth', authRouter);
+// Public customer pairing exposes only registration, start, and status operations.
+app.use('/api/public-pair', publicPairRouter);
 // All API endpoints other than the explicit auth routes require an admin session.
 app.use('/api', requireAdmin);
 app.use('/api/pair', pairRouter);
