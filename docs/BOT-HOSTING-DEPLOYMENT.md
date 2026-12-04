@@ -1,80 +1,90 @@
 # Bot-Hosting deployment guide
 
-This repository is prepared for Bot-Hosting's Node.js application runtime. The guide does not assume that a deployment has already been created.
+WA-AutoBot uses the Baileys WebSocket transport. The Bot-Hosting deployment does not need Chrome, Chromium, Puppeteer, or a Docker runtime.
 
 ## 1. Create or select the deployment
 
 Use an **Application** deployment connected to:
 
 - Repository: `ScanzyBwoy123/WA-AutoBot`
-- Branch: `main`
+- Branch: `migration/baileys-bot-hosting` while testing this migration; use `main` only after the migration is reviewed and merged
 - Runtime: **Node.js 22**
 - Entry file: **`backend/server.js`**
-- Start command: leave the runtime's **Default** command in place initially.
+- Start command: the default Node.js command is suitable
 
-The root `package.json` postinstall now installs only backend production dependencies. The React dashboard is built by GitHub Actions and deployed separately to GitHub Pages. This avoids running the memory-intensive frontend installation and Vite build inside Bot-Hosting's small Node.js container.
+The root install script installs only the backend production dependencies. The React dashboard is built by GitHub Actions and deployed separately to GitHub Pages.
 
-Do not select a Docker runtime or assume the repository's `Dockerfile` is used by a standard Node.js Application deployment. The Dockerfile installs system Chromium with apt; that installation only applies when a platform actually builds the Dockerfile.
+## 2. Environment variables
 
-## 2. Add environment variables
-
-Add these in the deployment's Environment tab. Mark secret values as **Secret**.
+Keep the existing private values for `ADMIN_API_TOKEN` and `SESSION_SECRET`. Never paste them into chat, screenshots, GitHub source, or frontend build variables.
 
 | Variable | Value |
 |---|---|
 | `NODE_ENV` | `production` |
-| `ADMIN_API_TOKEN` | A new, private random value (at least 32 characters) |
-| `SESSION_SECRET` | A different new, private random value (at least 32 characters) |
+| `ADMIN_API_TOKEN` | Existing private random secret, at least 32 characters |
+| `SESSION_SECRET` | Existing different private random secret, at least 32 characters |
 | `WA_DATA_DIR` | `/home/container/data` |
-| `PUPPETEER_CACHE_DIR` | `/home/container/backend/.puppeteer` |
-| `RESTORE_WHATSAPP_ON_START` | `false` for the first boot |
+| `WA_BAILEYS_DATA_DIR` | `/home/container/data/.baileys_multi_accounts` |
+| `RESTORE_WHATSAPP_ON_START` | `false` for initial deployment |
 | `ADMIN_ALLOWED_ORIGINS` | `https://scanzybwoy123.github.io` when using GitHub Pages |
 | `OWNER_NUMBER` | Optional owner number in international digits-only format |
 
-Do not put real secrets in GitHub, source files, screenshots, or chat messages. Do not reuse the same value for the admin token and session secret.
+Bot-Hosting supplies `SERVER_PORT`. Do not create or override it.
 
-Bot-Hosting supplies `SERVER_PORT` as a system variable. Do not create or override it. The server already listens on `SERVER_PORT` and binds to `0.0.0.0`.
+The old `PUPPETEER_CACHE_DIR`, `CHROME_BIN`, and `PUPPETEER_EXECUTABLE_PATH` variables are no longer used by the Baileys transport. They can be removed from the Bot-Hosting environment after the new code is deployed.
 
 ## 3. Configure the GitHub Pages dashboard
 
 After Bot-Hosting assigns the deployment an HTTPS domain:
 
-1. In GitHub, open the repository's **Settings → Secrets and variables → Actions → Variables**.
+1. Open GitHub repository **Settings → Secrets and variables → Actions → Variables**.
 2. Add a repository variable named `WA_AUTOBOT_API_URL`.
-3. Set its value to the full API URL, including `/api`, for example `https://your-deployment-domain.example/api`.
-4. Keep the Bot-Hosting `ADMIN_ALLOWED_ORIGINS` value set to `https://scanzybwoy123.github.io`.
+3. Set it to the full API URL, including `/api`, for example `https://your-deployment-domain.example/api`.
+4. Keep `ADMIN_ALLOWED_ORIGINS` set to `https://scanzybwoy123.github.io`.
 
-The Pages workflow passes `WA_AUTOBOT_API_URL` to Vite as `VITE_API_URL`. The dashboard is served from GitHub Pages; the Bot-Hosting service provides the API and `/health` endpoint.
+The Pages workflow passes this value to Vite as `VITE_API_URL`.
 
-## 4. Persistent data
+## 4. WhatsApp authentication and existing session data
 
-With `WA_DATA_DIR=/home/container/data`, the application stores account records, settings, admin warnings, and WhatsApp Web.js session profiles beneath the deployment's writable data directory. Keep this directory when updating code. Do not delete or replace `.wwebjs_multi_accounts` after pairing: it contains WhatsApp authentication state.
+Baileys stores authentication beneath:
 
-Bot-Hosting documents that deployment files live under `/home/container`, are backed up automatically, and remain separate from the system filesystem. Keep a separate backup of important session and account data as well.
+```text
+/home/container/data/.baileys_multi_accounts/customer-<phone>/
+```
 
-## 5. First boot checks
+The previous `whatsapp-web.js` session directory, `.wwebjs_multi_accounts`, is not read, migrated, overwritten, or deleted. Baileys authentication is a different format and cannot reuse a whatsapp-web.js LocalAuth profile. A WhatsApp account must be linked again through Baileys when the migration is ready for live pairing.
 
-1. Start the deployment with `RESTORE_WHATSAPP_ON_START=false`.
-2. Wait for backend dependency installation to finish.
-3. Confirm the console reports the HTTP server online.
-4. Open `/health` on the deployment's HTTPS address and confirm it returns a healthy response.
-5. Configure the GitHub Pages API variable and verify the admin login works.
-6. Check the console for Puppeteer/Chromium launch prerequisites before enabling WhatsApp.
+Keep backups of account data and both session directories. Do not delete either directory during deployment or troubleshooting.
 
-The public HTTPS domain is needed for the browser dashboard/API. A WhatsApp bot's outbound connection itself does not require a public domain.
+## 5. Safe first boot
 
-## 6. Chromium compatibility is a required gate
+1. Keep `RESTORE_WHATSAPP_ON_START=false`.
+2. Deploy the migration branch to a separate Bot-Hosting application or test deployment if possible. Do not point a test deployment at the same writable session directory as another live deployment.
+3. Allow the Node.js dependency installation to finish.
+4. In Shell, run `cd /home/container/backend && npm run check:transport`.
+5. Start the app only after the transport check passes.
+6. Confirm the console reports the HTTP server online and that `/health` returns a healthy response.
+7. Sign in to the dashboard and verify its API connection.
+8. Only then deliberately start one test account and request a new Baileys pairing code.
 
-WA-AutoBot currently uses `whatsapp-web.js` and Puppeteer, so it needs a working Chrome/Chromium executable and its Linux shared libraries. The repository's Dockerfile installs Chromium and related packages with apt, but a standard Bot-Hosting Node.js runtime is not a Docker build. Bot-Hosting documents a read-only system filesystem, so do not assume apt installation is available inside that runtime.
+The transport check imports Baileys and verifies required exports. It does not connect to WhatsApp, request a pairing code, or touch session folders.
 
-The backend installs Puppeteer's downloaded Chrome during dependency installation. Set `PUPPETEER_CACHE_DIR` to the absolute path shown above: Bot-Hosting starts the configured entry file from `/home/container`, while the backend install script stores its browser under `backend/.puppeteer`. This keeps the runtime lookup pointed at the same cache. However, the Bot-Hosting documentation does not guarantee that every shared library required by Chromium is present. A successful HTTP health check does **not** prove that Chromium can launch. Run `npm run check:browser` in the deployment Shell and resolve any missing executable/shared-library error before attempting WhatsApp pairing.
+## 6. Feature and migration notes
 
-If the runtime lacks required system libraries and does not provide a compatible browser, the options are to use a host/runtime that supports the Dockerfile's Chromium dependencies or migrate the WhatsApp transport to a non-browser library after a separate compatibility and feature audit. Do not remove or reset existing WhatsApp sessions during that investigation.
+- Multi-account records, subscription checks, admin API authentication, command routing, and the existing account data format remain in place.
+- Baileys uses a separate authentication folder per account.
+- Incoming and self-authored messages are normalized for the existing command handlers.
+- Status view receipts and status reactions are implemented through Baileys events and APIs, but require a live test before being considered verified.
+- Anti-delete recovery can cache ordinary media messages. View-once media is deliberately not exposed through the new message adapter.
+- WhatsApp Web.js-specific browser internals and Chromium profile-lock cleanup are no longer part of the active transport.
+- Baileys is an unofficial WhatsApp Web protocol library and is not affiliated with WhatsApp. Use it responsibly and follow WhatsApp's terms.
 
-## 7. WhatsApp activation
+## 7. Pairing and automatic restoration
 
-Keep `RESTORE_WHATSAPP_ON_START=false` until the browser launch check passes, storage is confirmed persistent, and the admin dashboard is secured. Only then change it to `true` if automatic restoration is wanted. Pairing a WhatsApp account is a separate live-account action and should be performed deliberately.
+Keep `RESTORE_WHATSAPP_ON_START=false) until the new backend, persistent storage, admin login, and one deliberate Baileys pairing have been tested. Do not enable automatic restoration just because the HTTP health endpoint is healthy.
 
-## 8. Free-plan operational note
+Disconnecting a Baileys socket does not delete its saved authentication directory. A logout is different from a disconnect and may revoke the linked device. Never remove the old LocalAuth session directory as part of this migration.
 
-Bot-Hosting's current documentation says Free deployments must be renewed every four days. Check the plan and renewal status in the dashboard so the bot is not unexpectedly suspended.
+## 8. Free-plan renewal
+
+Check Bot-Hosting's dashboard for the current Free deployment renewal interval and expiry status. Avoid assuming the deployment remains active indefinitely without renewal.
