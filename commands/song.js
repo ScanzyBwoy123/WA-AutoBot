@@ -7,7 +7,7 @@ module.exports = {
   name: 'song',
   aliases: ['music'],
   category: 'Media',
-  description: 'Find and send an authorized downloadable song',
+  description: 'Search and send playable audio from supported media sources',
 
   async execute(context = {}, args = []) {
     const query = (Array.isArray(args) ? args : String(args || '').trim().split(/\s+/))
@@ -24,15 +24,16 @@ module.exports = {
     try {
       const result = await authorizedMediaService.deliverMedia(context, query, 'audio');
       if (!result) {
-        return '🎵 No downloadable audio with an explicit supported license was found for "' +
-          query + '". No unlicensed copy was downloaded. Try a different title or artist.';
+        return '🎵 I could not find a playable audio file for "' + query +
+          '" in the currently connected media sources. Try the artist name, an alternate title, or a different search phrase.';
       }
 
       return '🎵 *AUDIO SENT*\n\n' + result.title +
         '\nArtist/creator: ' + result.creator +
+        '\nSource: ' + result.source +
         '\nThe playable audio was sent to this chat.';
     } catch (error) {
-      console.error('[Song] Authorized media delivery failed:', error?.stack || error);
+      console.error('[Song] Media delivery failed:', error?.stack || error);
       return '🎵 Song delivery could not be completed: ' +
         (error?.message || 'Media source unavailable.') + '\nPlease try again later.';
     }
