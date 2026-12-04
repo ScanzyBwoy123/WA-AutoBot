@@ -2,19 +2,19 @@
 // Connects the React dashboard to the multi-account Express backend
 
 const API_BASE_URL =
-  import.meta.env.VITE_API_URL ||
-  'http://localhost:3000/api';
+  import.meta.env.VITE_API_URL || '/api';
 
 async function request(endpoint, options = {}) {
   try {
     const response = await fetch(
       `${API_BASE_URL}${endpoint}`,
       {
+        ...options,
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
           ...(options.headers || {})
-        },
-        ...options
+        }
       }
     );
 
@@ -64,6 +64,15 @@ function ownerPhone() {
 
 
 export const api = {
+
+  login: token => request('/auth/login', {
+    method: 'POST',
+    body: JSON.stringify({ token })
+  }),
+
+  getAuthStatus: () => request('/auth/me'),
+
+  logout: () => request('/auth/logout', { method: 'POST' }),
 
   // =========================
   // BOT
