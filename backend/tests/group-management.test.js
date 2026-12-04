@@ -12,6 +12,10 @@ process.env.WA_GROUP_WARNINGS_FILE = path.join(warningTestDir, 'group-warnings.j
 const router = require('../../commands');
 const groupManagementService = require('../services/groupManagementService');
 
+function resetWarningStore() {
+  fs.rmSync(process.env.WA_GROUP_WARNINGS_FILE, { force: true });
+}
+
 function createGroupContext({ botAdmin = true, from = '120363000000000000@g.us' } = {}) {
   const calls = [];
   const botJid = '233555000111@s.whatsapp.net';
@@ -333,6 +337,7 @@ test('group metadata helper never uses another account socket', async () => {
 
 
 test('.warn records a persistent warning scoped to this group and account', async () => {
+  resetWarningStore();
   const { context } = createGroupContext();
   const result = await router.execute(context, '.warn 233555000333 Repeated spam');
   assert.match(result, /Warning 1 recorded/);
@@ -343,6 +348,7 @@ test('.warn records a persistent warning scoped to this group and account', asyn
 });
 
 test('.warnings displays warning history for the selected member', async () => {
+  resetWarningStore();
   const { context } = createGroupContext();
   await router.execute(context, '.warn 233555000333 First reason');
   await router.execute(context, '.warn 233555000333 Second reason');
@@ -353,6 +359,7 @@ test('.warnings displays warning history for the selected member', async () => {
 });
 
 test('.resetwarn clears only the selected member warnings in the current group', async () => {
+  resetWarningStore();
   const { context } = createGroupContext();
   await router.execute(context, '.warn 233555000333 Clear me');
   const result = await router.execute(context, '.resetwarn 233555000333');
@@ -362,6 +369,7 @@ test('.resetwarn clears only the selected member warnings in the current group',
 });
 
 test('warning commands require the bot account to be a group administrator', async () => {
+  resetWarningStore();
   const { context } = createGroupContext({ botAdmin: false });
   const result = await router.execute(context, '.warn 233555000333 Not allowed');
   assert.match(result, /must be a group administrator/);
@@ -369,6 +377,7 @@ test('warning commands require the bot account to be a group administrator', asy
 });
 
 test('warning records are isolated between different groups', async () => {
+  resetWarningStore();
   const first = createGroupContext();
   await router.execute(first.context, '.warn 233555000333 Group one');
   const second = createGroupContext({ from: '120363999999999999@g.us' });
@@ -382,6 +391,7 @@ test.after(() => {
 
 
 test('.warn resolves a real WhatsApp mention without adding the mention token to the reason', async () => {
+  resetWarningStore();
   const { context } = createGroupContext();
   context.message.raw.message.extendedTextMessage.contextInfo.mentionedJid = [
     '233555000333@s.whatsapp.net'
