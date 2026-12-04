@@ -6,6 +6,7 @@ const {
   createSession,
   verifySession,
   parseCookies,
+  getBearerSession,
   COOKIE_NAME,
   requireAdmin,
   setSessionCookie,
@@ -58,17 +59,19 @@ router.post('/login', (req, res) => {
   setSessionCookie(res, createSession(sessionSecret));
   return res.status(200).json({
     success: true,
-    authenticated: true
+    authenticated: true,
+    sessionToken: createSession(sessionSecret)
   });
 });
 
 router.get('/me', (req, res) => {
   const secret = process.env.SESSION_SECRET;
   const cookie = parseCookies(req.headers.cookie)[COOKIE_NAME];
+  const bearer = getBearerSession(req);
   const authenticated = Boolean(
     process.env.ADMIN_API_TOKEN &&
     secret &&
-    verifySession(cookie, secret)
+    (bearer ? verifySession(bearer, secret) : verifySession(cookie, secret))
   );
   return res.status(200).json({ success: true, authenticated });
 });
