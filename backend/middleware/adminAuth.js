@@ -61,7 +61,7 @@ function cookieOptions() {
 
 function getBearerSession(req) {
   const header = String(req.headers.authorization || '');
-  const match = header.match(/^Bearer\\s+(.+)$/i);
+  const match = header.match(/^Bearer\s+(.+)$/i);
   return match ? match[1] : '';
 }
 
