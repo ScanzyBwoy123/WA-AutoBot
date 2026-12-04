@@ -30,6 +30,9 @@ function createGroupContext({ botAdmin = true, from = '120363000000000000@g.us' 
       calls.push(['sendMessage', ...args]);
       return { key: { id: 'sent-message' } };
     },
+    async groupSettingUpdate(...args) {
+      calls.push(['groupSettingUpdate', ...args]);
+    },
     async groupParticipantsUpdate(...args) {
       calls.push(['groupParticipantsUpdate', ...args]);
       return [{ status: '200' }];
@@ -68,7 +71,7 @@ function createGroupContext({ botAdmin = true, from = '120363000000000000@g.us' 
 }
 
 test('registers all six new group commands', () => {
-  for (const name of ['groupinfo', 'tagall', 'hidetag', 'promote', 'demote', 'kick']) {
+  for (const name of ['groupinfo', 'tagall', 'hidetag', 'promote', 'demote', 'kick', 'mute', 'unmute']) {
     assert.ok(router.getCommand(name), `expected .${name} to be registered`);
   }
 });
@@ -200,6 +203,61 @@ test('.demote requires bot admin and demotes the selected group member', async (
   assert.equal(update[3], 'demote');
 });
 
+
+
+test('.mute restricts messaging to group administrators', async () => {
+  const { context, calls } = createGroupContext();
+  const result = await router.execute(context, '.mute');
+
+  assert.match(result, /Group muted/);
+  assert.deepEqual(calls.find(call => call[0] === 'groupSettingUpdate'), [
+    'groupSettingUpdate',
+    '120363000000000000@g.us',
+    'announcement'
+  ]);
+});
+
+test('.unmute restores messaging for all group members', async () => {
+  const { context, calls } = createGroupContext();
+  const socket = context.service.getSocket('233555000111');
+  const originalMetadata = socket.groupMetadata;
+  socket.groupMetadata = async jid => ({
+    ...(await originalMetadata(jid)),
+    announce: true
+  });
+
+  const result = await router.execute(context, '.unmute');
+
+  assert.match(result, /Group unmuted/);
+  assert.deepEqual(calls.find(call => call[0] === 'groupSettingUpdate'), [
+    'groupSettingUpdate',
+    '120363000000000000@g.us',
+    'not_announcement'
+  ]);
+});
+
+test('.mute and .unmute require the bot to be a group administrator', async () => {
+  const { context, calls } = createGroupContext({ botAdmin: false });
+  const result = await router.execute(context, '.mute');
+
+  assert.match(result, /must be a group administrator/);
+  assert.equal(calls.some(call => call[0] === 'groupSettingUpdate'), false);
+});
+
+test('.mute does not call WhatsApp when the group is already muted', async () => {
+  const { context, calls } = createGroupContext();
+  const socket = context.service.getSocket('233555000111');
+  const originalMetadata = socket.groupMetadata;
+  socket.groupMetadata = async jid => ({
+    ...(await originalMetadata(jid)),
+    announce: true
+  });
+
+  const result = await router.execute(context, '.mute');
+
+  assert.match(result, /already muted/);
+  assert.equal(calls.some(call => call[0] === 'groupSettingUpdate'), false);
+});
 
 test('recognizes bot admin when group metadata uses LID and phone-number aliases', async () => {
   const { context, calls, members } = createGroupContext();
