@@ -134,7 +134,8 @@ class MediaEngine {
       success: false,
       message: 'View-once content is not downloaded, copied, or forwarded.'
     };
-  }}
+  }
+}
 
 module.exports =
   new MediaEngine();
