@@ -1,11 +1,38 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const express = require('express');
 const router = express.Router();
 const multiAccountService = require('../services/multiAccountService');
 const multiAccountWhatsApp = require('../services/multiAccountWhatsAppService');
 
 const windows = new Map();
+const pairingSessions = new Map();
+const PAIR_SESSION_TTL_MS = 15 * 60 * 1000;
+
+function createPairSession(phone) {
+  const now = Date.now();
+  for (const [token, session] of pairingSessions) {
+    if (session.expiresAt <= now) pairingSessions.delete(token);
+  }
+  const token = crypto.randomBytes(24).toString('hex');
+  pairingSessions.set(token, { phone, expiresAt: now + PAIR_SESSION_TTL_MS });
+  return token;
+}
+
+function requirePairSession(req, res, next) {
+  const phone = normalizePhone(req);
+  const token = String(req.get('x-pair-session') || '');
+  const session = pairingSessions.get(token);
+  if (!session || session.expiresAt <= Date.now() || session.phone !== phone) {
+    if (session && session.expiresAt <= Date.now()) pairingSessions.delete(token);
+    return res.status(401).json({
+      success: false,
+      message: 'Your pairing session has expired. Enter your number again.'
+    });
+  }
+  return next();
+}
 
 function rateLimit({ key, limit, windowMs, message }) {
   return (req, res, next) => {
@@ -67,9 +94,11 @@ router.post('/register', registerLimit, (req, res) => {
       });
     }
 
+    const sessionToken = createPairSession(phone);
     return res.status(result.existing ? 200 : 201).json({
       success: true,
       existing: result.existing === true,
+      sessionToken,
       message: result.existing ? 'Account found.' : 'Account registered.'
     });
   } catch (error) {
@@ -81,7 +110,7 @@ router.post('/register', registerLimit, (req, res) => {
   }
 });
 
-router.post('/start/:phone', startIpLimit, rateLimit({
+router.post('/start/:phone', requirePairSession, startIpLimit, rateLimit({
   key: req => 'start-phone:' + normalizePhone(req),
   limit: 5,
   windowMs: 10 * 60 * 1000,
@@ -142,7 +171,7 @@ router.post('/start/:phone', startIpLimit, rateLimit({
   }
 });
 
-router.get('/status/:phone', statusLimit, (req, res) => {
+router.get('/status/:phone', requirePairSession, statusLimit, (req, res) => {
   try {
     const phone = normalizePhone(req);
     if (!multiAccountService.isValidPhoneNumber(phone)) {
