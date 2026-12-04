@@ -13,6 +13,19 @@ function participantJid(participant) {
   );
 }
 
+function identityJids(...values) {
+  return new Set(values.flat().map(normalizeJid).filter(Boolean));
+}
+
+function participantIdentityJids(participant) {
+  return identityJids(
+    participant?.id,
+    participant?.jid,
+    participant?.phoneNumber,
+    participant?.lid
+  );
+}
+
 function messageContextInfo(message) {
   const raw = message?.raw?.message || {};
   return raw.extendedTextMessage?.contextInfo ||
@@ -56,10 +69,20 @@ class GroupManagementService {
   }
 
   isBotAdmin(socket, metadata, participants) {
-    const botJid = normalizeJid(socket.user?.id);
-    if (!botJid) return false;
-    if (normalizeJid(metadata.owner) === botJid) return true;
-    const bot = participants.find(item => participantJid(item) === botJid);
+    const botJids = identityJids(
+      socket.user?.id,
+      socket.user?.lid,
+      socket.user?.phoneNumber
+    );
+    if (!botJids.size) return false;
+
+    const ownerJids = identityJids(metadata.owner);
+    if ([...botJids].some(jid => ownerJids.has(jid))) return true;
+
+    const bot = participants.find(item => {
+      const participantJids = participantIdentityJids(item);
+      return [...botJids].some(jid => participantJids.has(jid));
+    });
     return Boolean(bot && (bot.admin === 'admin' || bot.admin === 'superadmin'));
   }
 
