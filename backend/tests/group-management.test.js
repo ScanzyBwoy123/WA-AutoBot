@@ -103,6 +103,57 @@ test('.hidetag sends the message body separately from the mention list', async (
   assert.ok(!sent[2].text.includes('233555000222'));
 });
 
+test('.kick asks for explicit confirmation and does not remove anyone initially', async () => {
+  const { context, calls } = createGroupContext();
+  const result = await router.execute(context, '.kick 233555000333');
+
+  assert.match(result, /KICK CONFIRMATION REQUIRED/);
+  assert.match(result, /\.kick 233555000333 confirm/);
+  assert.equal(calls.some(call => call[0] === 'groupParticipantsUpdate'), false);
+});
+
+test('.kick removes the selected non-admin member only after confirmation', async () => {
+  const { context, calls } = createGroupContext();
+  const result = await router.execute(context, '.kick 233555000333 confirm');
+
+  assert.match(result, /was removed from the group/);
+  const update = calls.find(call => call[0] === 'groupParticipantsUpdate');
+  assert.deepEqual(update.slice(1), [
+    '120363000000000000@g.us',
+    ['233555000333@s.whatsapp.net'],
+    'remove'
+  ]);
+});
+
+test('.kick refuses removal when the bot is not a group admin', async () => {
+  const { context, calls } = createGroupContext({ botAdmin: false });
+  const result = await router.execute(context, '.kick 233555000333 confirm');
+
+  assert.match(result, /must be a group administrator/);
+  assert.equal(calls.some(call => call[0] === 'groupParticipantsUpdate'), false);
+});
+
+test('.kick refuses to remove the group owner or another administrator', async () => {
+  const ownerCase = createGroupContext();
+  const ownerResult = await router.execute(ownerCase.context, '.kick 233555000222 confirm');
+  assert.match(ownerResult, /group owner cannot be removed/);
+  assert.equal(ownerCase.calls.some(call => call[0] === 'groupParticipantsUpdate'), false);
+
+  const adminCase = createGroupContext();
+  const adminResult = await router.execute(adminCase.context, '.kick 233555000222 confirm');
+  assert.match(adminResult, /group owner cannot be removed/);
+  assert.equal(adminCase.calls.some(call => call[0] === 'groupParticipantsUpdate'), false);
+});
+
+test('.kick refuses commands not authored by the connected WhatsApp account', async () => {
+  const { context, calls } = createGroupContext();
+  context.message.fromMe = false;
+  const result = await router.execute(context, '.kick 233555000333 confirm');
+
+  assert.match(result, /Only the connected WhatsApp account can authorize/);
+  assert.equal(calls.some(call => call[0] === 'groupParticipantsUpdate'), false);
+});
+
 test('.promote requires bot admin and promotes the selected group member', async () => {
   const { context, calls } = createGroupContext();
   const result = await router.execute(context, '.promote 233555000333');
