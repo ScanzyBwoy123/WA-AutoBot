@@ -996,6 +996,25 @@ class MultiAccountService {
   }
   /*
    * --------------------------------------------------
+   * ANTI-DELETE
+   * --------------------------------------------------
+   */
+  getAntiDelete(phone) {
+    const account = this.getAccount(phone);
+    return account ? account.antiDelete !== false : null;
+  }
+  setAntiDelete(phone, enabled) {
+    const normalized = this.normalizeNumber(phone);
+    const account = this.getAccount(normalized);
+    if (!account || !this.isAccountActive(normalized)) return false;
+    account.antiDelete = Boolean(enabled);
+    account.updatedAt = new Date().toISOString();
+    this.saveAccounts();
+    console.log(`[MultiAccountService] Anti-Delete ${account.antiDelete ? 'ENABLED' : 'DISABLED'} for ${normalized}`);
+    return true;
+  }
+  /*
+   * --------------------------------------------------
    * AUTO VIEW
    * --------------------------------------------------
    */
