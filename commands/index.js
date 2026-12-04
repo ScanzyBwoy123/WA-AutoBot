@@ -1171,106 +1171,42 @@ async function pairCommand(
   context,
   args = []
 ) {
-  const phone =
-    String(
-      args?.[0] ||
-      context?.phone ||
-      ''
-    ).replace(/\D/g, '');
-
-  const service =
-    context?.service;
+  const phone = String(args?.[0] || context?.phone || '').replace(/\\D/g, '');
+  const service = context?.service;
 
   if (!phone) {
-    return (
-      '❌ Please provide a phone number.\n\n' +
-      'Example:\n' +
-      '`.pair 233XXXXXXXXX`'
-    );
+    return '❌ Please provide a phone number.\\n\\nExample:\\n`.pair 233XXXXXXXXX`';
   }
 
   try {
-    const result =
-      await callService(
-        context,
-        [
-          'pair',
-          'requestPairing',
-          'pairAccount',
-          'startPairing'
-        ],
-        [phone]
-      );
+    // Prefer the Baileys pairing-code method, which returns an object.
+    if (typeof service?.requestPairingCode === 'function') {
+      const result = await service.requestPairingCode(phone);
+      const code = typeof result === 'string'
+        ? result
+        : result?.pairingCode || result?.code || result?.data?.pairingCode;
 
-    if (
-      result !== undefined &&
-      result !== null
-    ) {
-      if (
-        typeof result === 'string'
-      ) {
-        return result;
-      }
-
-      if (
-        result.code ||
-        result.pairingCode
-      ) {
-        return (
-          '🔐 *PAIRING CODE*\n\n' +
-          `Code: ${
-            result.code ||
-            result.pairingCode
-          }`
-        );
-      }
-
-      return (
-        '✅ Pairing request started.'
-      );
+      if (code) return '🔐 *PAIRING CODE*\\n\\n' + 'Code: ' + String(code);
+      if (result?.registered) return '✅ This WhatsApp account is already registered and does not need a pairing code.';
+      throw new Error(result?.message || 'Pairing code was not returned.');
     }
 
-    /*
-     * Some services expose pairing through
-     * getPairingCode rather than pair().
-     */
+    const result = await callService(context, ['pair', 'requestPairing', 'pairAccount', 'startPairing'], [phone]);
+    const code = typeof result === 'string'
+      ? result
+      : result?.pairingCode || result?.code || result?.data?.pairingCode;
 
-    if (
-      typeof service?.getPairingCode ===
-      'function'
-    ) {
-      const code =
-        await service.getPairingCode(
-          phone
-        );
-
-      if (code) {
-        return (
-          '🔐 *PAIRING CODE*\n\n' +
-          `Code: ${code}`
-        );
-      }
+    if (code) return '🔐 *PAIRING CODE*\\n\\n' + 'Code: ' + String(code);
+    if (result?.registered) return '✅ This WhatsApp account is already registered and does not need a pairing code.';
+    if (result && typeof result === 'object' && result.success === true) {
+      return '⏳ Pairing has started. Please wait, then request the code again.';
     }
-
-    return (
-      '⚠️ Pairing request could not be started.'
-    );
-
+    return '⚠️ Pairing code is not available yet. Please try again shortly.';
   } catch (error) {
-    console.error(
-      '[Pair] Error:',
-      error
-    );
-
-    return (
-      `❌ Pairing error: ${
-        error?.message ||
-        'Unknown error'
-      }`
-    );
+    console.error('[Pair] Error:', error?.stack || error);
+    return '❌ Pairing error: ' + (error?.message || 'Unknown error');
   }
 }
-
 /*
 |--------------------------------------------------------------------------
 | PAIR CODE
