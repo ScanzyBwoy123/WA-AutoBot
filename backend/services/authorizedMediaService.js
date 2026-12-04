@@ -352,7 +352,8 @@ async function findJamendoAudio(query) {
 
   for (const track of tracks) {
     const licenseUrl = String(track?.license_ccurl || '').trim();
-    if (track?.audiodownload_allowed !== true || !isPermissiveLicense(licenseUrl)) continue;
+    const downloadAllowed = track?.audiodownload_allowed === true || String(track?.audiodownload_allowed).toLowerCase() === 'true';
+    if (!downloadAllowed || !isPermissiveLicense(licenseUrl)) continue;
     const url = String(track?.audiodownload || '').trim();
     if (!url) continue;
 
