@@ -45,8 +45,7 @@ router.get('/pairing-code/:phone', (req, res) => {
     if (!account.active) {
       return res.status(403).json({
         success: false,
-        message: 'Account is inactive.',
-        data: account
+        message: 'Account is inactive.'
       });
     }
 
@@ -190,7 +189,16 @@ router.get('/accounts', (req, res) => {
   try {
     return res.json({
       success: true,
-      data: multiAccountService.getAllAccounts()
+      data: multiAccountService.getAllAccounts().map(account => ({
+        phone: account.phone,
+        status: account.status,
+        connected: account.connected === true,
+        connecting: account.connecting === true,
+        autoView: account.autoView === true,
+        autoLike: account.autoLike === true,
+        createdAt: account.createdAt || null,
+        updatedAt: account.updatedAt || null
+      }))
     });
 
   } catch (error) {
