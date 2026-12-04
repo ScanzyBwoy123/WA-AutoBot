@@ -379,3 +379,16 @@ test('warning records are isolated between different groups', async () => {
 test.after(() => {
   fs.rmSync(warningTestDir, { recursive: true, force: true });
 });
+
+
+test('.warn resolves a real WhatsApp mention without adding the mention token to the reason', async () => {
+  const { context } = createGroupContext();
+  context.message.raw.message.extendedTextMessage.contextInfo.mentionedJid = [
+    '233555000333@s.whatsapp.net'
+  ];
+  const result = await router.execute(context, '.warn @233555000333 Reported spam');
+  assert.match(result, /Warning 1 recorded/);
+  const saved = JSON.parse(fs.readFileSync(process.env.WA_GROUP_WARNINGS_FILE, 'utf8'));
+  const records = saved.groups['233555000111:120363000000000000@g.us'].members['233555000333@s.whatsapp.net'];
+  assert.equal(records[0].reason, 'Reported spam');
+});
