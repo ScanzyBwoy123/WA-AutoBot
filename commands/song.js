@@ -6,8 +6,8 @@ module.exports = {
   category: 'Media',
   description: 'Search for a song using the configured media provider',
 
-  async execute(args, context) {
-    const query = args.join(' ').trim();
+  async execute(context, args = []) {
+    const query = (Array.isArray(args) ? args : []).join(' ').trim();
 
     if (!query) {
       return '⚠️ Usage: .song <song name>';
