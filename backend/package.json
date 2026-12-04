@@ -6,7 +6,8 @@
   "scripts": {
     "start": "PUPPETEER_CACHE_DIR=./.puppeteer node server.js",
     "dev": "PUPPETEER_CACHE_DIR=./.puppeteer node server.js",
-    "postinstall": "PUPPETEER_CACHE_DIR=./.puppeteer npx puppeteer browsers install chrome"
+    "postinstall": "PUPPETEER_CACHE_DIR=./.puppeteer npx puppeteer browsers install chrome",
+    "check:browser": "node scripts/check-browser.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
