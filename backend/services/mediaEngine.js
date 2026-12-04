@@ -14,6 +14,7 @@
 class MediaEngine {
   constructor() {
     this.clients = new Map();
+    this.handledViewOnce = new Set();
 
     console.log('[MediaEngine] Initialized');
   }
@@ -84,6 +85,44 @@ class MediaEngine {
       );
     } catch (_) {
       return false;
+    }
+  }
+
+  async handleIncomingMessage(phone, message, ownerJid) {
+    const normalized = this.normalizePhone(phone);
+    if (!this.isViewOnce(message)) return { success: true, ignored: true };
+    const messageId = message?.id?._serialized || message?.key?.id || '';
+    const dedupeKey = normalized + ':' + messageId;
+    if (messageId && this.handledViewOnce.has(dedupeKey)) {
+      return { success: true, duplicate: true };
+    }
+    if (messageId) {
+      this.handledViewOnce.add(dedupeKey);
+      if (this.handledViewOnce.size > 500) {
+        this.handledViewOnce.delete(this.handledViewOnce.values().next().value);
+      }
+    }
+    const client = this.getClient(normalized);
+    if (!client || !ownerJid) {
+      return { success: false, message: 'WhatsApp client or owner destination unavailable.' };
+    }
+    const sender = String(message.author || message.from || 'Unknown');
+    const senderNumber = sender.split('@')[0];
+    const mediaType = String(message.mediaType || message.type || 'media').toUpperCase();
+    try {
+      await client.sendMessage(
+        ownerJid,
+        '📸 *VIEW-ONCE MESSAGE RECEIVED*\\n\\n' +
+        '👤 Sender: @' + senderNumber + '\\n' +
+        '📁 Type: ' + mediaType + '\\n\\n' +
+        '🔒 The message was detected, but its view-once content was not downloaded or copied.',
+        { mentions: sender.includes('@') ? [sender] : [] }
+      );
+      console.log('[MediaEngine] View-once message notification sent for ' + normalized);
+      return { success: true, notified: true };
+    } catch (error) {
+      console.error('[MediaEngine] View-once notification failed for ' + normalized + ':', error?.message || error);
+      return { success: false, message: error?.message || 'Notification failed.' };
     }
   }
 
