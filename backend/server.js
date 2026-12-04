@@ -69,6 +69,7 @@ const frontendDir =
 app.use(express.static(frontendDir));
 
 app.get('/pair', (req, res) => {
+  res.set('Cache-Control', 'no-store');
   res.sendFile(
     path.join(frontendSourceDir, 'pair.html')
   );
