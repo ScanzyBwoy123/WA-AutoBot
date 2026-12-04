@@ -1274,14 +1274,42 @@ async function pairCommand(
   context,
   args = []
 ) {
-  const phone = String(args?.[0] || context?.phone || '').replace(/\D/g, '');
+  const requestedPhone = String(args?.[0] || '').replace(/\D/g, '');
+  const phone = requestedPhone || String(context?.phone || '').replace(/\D/g, '');
   const service = context?.service;
+  const accountService =
+    context?.multiAccountService ||
+    context?.accountService;
 
   if (!phone) {
     return '❌ Please provide a phone number.\n\nExample:\n`.pair 233XXXXXXXXX`';
   }
 
   try {
+    if (requestedPhone) {
+      if (!accountService || typeof accountService.getAccount !== 'function') {
+        throw new Error('Account registration service is unavailable.');
+      }
+
+      if (typeof accountService.isValidPhoneNumber === 'function' &&
+          !accountService.isValidPhoneNumber(phone)) {
+        throw new Error('Enter a valid WhatsApp number with its country code.');
+      }
+
+      // Register only the explicitly supplied target number. Existing accounts
+      // are reused; createAccount never resets an expired trial.
+      const existingAccount = accountService.getAccount(phone);
+      if (!existingAccount) {
+        if (typeof accountService.createAccount !== 'function') {
+          throw new Error('Account registration is unavailable.');
+        }
+        const registration = await accountService.createAccount(phone);
+        if (!registration?.success) {
+          throw new Error(registration?.message || 'Could not register this number.');
+        }
+      }
+    }
+
     // Prefer the Baileys pairing-code method, which returns an object.
     if (typeof service?.requestPairingCode === 'function') {
       const result = await service.requestPairingCode(phone);
