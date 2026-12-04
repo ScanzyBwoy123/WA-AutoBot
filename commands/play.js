@@ -5,8 +5,8 @@ module.exports = {
   category: 'Media',
   description: 'Search audio or video using the configured media provider',
 
-  async execute(args, context) {
-    const type = (args[0] || '').toLowerCase();
+  async execute(context = {}, args = []) {
+    const type = String(args[0] || '').toLowerCase();
     const query = args.slice(1).join(' ').trim();
 
     if (!['audio', 'video'].includes(type) || !query) {
