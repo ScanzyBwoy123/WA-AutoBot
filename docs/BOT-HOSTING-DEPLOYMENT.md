@@ -26,6 +26,7 @@ Add these in the deployment's Environment tab. Mark secret values as **Secret**.
 | `ADMIN_API_TOKEN` | A new, private random value (at least 32 characters) |
 | `SESSION_SECRET` | A different new, private random value (at least 32 characters) |
 | `WA_DATA_DIR` | `/home/container/data` |
+| `PUPPETEER_CACHE_DIR` | `/home/container/backend/.puppeteer` |
 | `RESTORE_WHATSAPP_ON_START` | `false` for the first boot |
 | `ADMIN_ALLOWED_ORIGINS` | Exact frontend origin(s), comma-separated; leave empty if the dashboard is served from this same deployment |
 | `OWNER_NUMBER` | Optional owner number in international digits-only format |
@@ -55,7 +56,7 @@ The public HTTPS domain is needed for the browser dashboard/API. A WhatsApp bot'
 
 WA-AutoBot currently uses `whatsapp-web.js` and Puppeteer, so it needs a working Chrome/Chromium executable and its Linux shared libraries. The repository's Dockerfile installs Chromium and related packages with apt, but a standard Bot-Hosting Node.js runtime is not a Docker build. Bot-Hosting documents a read-only system filesystem, so do not assume apt installation is available inside that runtime.
 
-The backend can install Puppeteer's downloaded Chrome during dependency installation and searches for that browser at startup. However, the Bot-Hosting documentation does not guarantee that every shared library required by Chromium is present. A successful HTTP health check does **not** prove that Chromium can launch. Check the deployment console for missing shared-library errors and verify a real Puppeteer browser launch before attempting WhatsApp pairing.
+The backend installs Puppeteer's downloaded Chrome during dependency installation. Set `PUPPETEER_CACHE_DIR` to the absolute path shown above: Bot-Hosting starts the configured entry file from `/home/container`, while the backend install script stores its browser under `backend/.puppeteer`. This keeps the runtime lookup pointed at the same cache. However, the Bot-Hosting documentation does not guarantee that every shared library required by Chromium is present. A successful HTTP health check does **not** prove that Chromium can launch. Check the deployment console for missing shared-library errors and verify a real Puppeteer browser launch before attempting WhatsApp pairing.
 
 If the runtime lacks required system libraries and does not provide a compatible browser, the options are to use a host/runtime that supports the Dockerfile's Chromium dependencies or migrate the WhatsApp transport to a non-browser library after a separate compatibility and feature audit. Do not remove or reset existing WhatsApp sessions during that investigation.
 
