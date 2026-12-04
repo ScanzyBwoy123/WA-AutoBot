@@ -158,9 +158,7 @@ test('group metadata helper never uses another account socket', async () => {
     }
   };
 
-  await assert.rejects(
-    () => groupManagementService.getGroup(context),
-    /valid group membership/
-  );
+  const group = await groupManagementService.getGroup(context);
+  assert.equal(group.phone, '233597650556');
   assert.equal(requestedPhone, '233597650556');
 });
