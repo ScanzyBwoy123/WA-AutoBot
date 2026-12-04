@@ -125,12 +125,31 @@ class StatusEngine {
     const worker = this.getWorker(phone);
     if (!worker?.client || !this.isStatusMessage(message) || typeof message.react !== 'function') return false;
 
+    const key = message?.raw?.key || message?.key;
+    const participant =
+      key?.participant ||
+      key?.participantPn ||
+      key?.participantAlt ||
+      '';
+    if (!key?.id || !participant) {
+      console.warn(
+        `[StatusEngine] Status reaction skipped for ${phone}: missing status ID or owner participant (id=${Boolean(key?.id)}, participant=${Boolean(participant)}).`
+      );
+      return false;
+    }
+
     try {
-      await message.react(String(emoji || worker.emoji || '❤️'));
-      console.log(`[StatusEngine] Status reaction sent for ${phone}`);
+      const result = await message.react(String(emoji || worker.emoji || '❤️'));
+      const responseId = result?.key?.id || result?.key?.ID || 'acknowledgement received';
+      console.log(
+        `[StatusEngine] Status reaction request accepted for ${phone} (status=${key.id}, owner=${participant}, response=${responseId}). This does not independently confirm recipient visibility.`
+      );
       return true;
     } catch (error) {
-      console.warn(`[StatusEngine] Status reaction failed for ${phone}:`, error?.message || error);
+      console.warn(
+        `[StatusEngine] Status reaction failed for ${phone} (status=${key?.id || 'unknown'}, owner=${participant || 'unknown'}):`,
+        error?.message || error
+      );
       return false;
     }
   }
