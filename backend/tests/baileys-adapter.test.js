@@ -1,0 +1,94 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { BaileysClientAdapter, toWhatsAppJid, getMessageText } = require('../services/baileysClientAdapter');
+
+function createSocket() {
+  const calls = [];
+  return {
+    calls,
+    user: { id: '233555000111@s.whatsapp.net' },
+    async sendMessage(...args) { calls.push(['sendMessage', ...args]); return { key: { id: 'sent' } }; },
+    async readMessages(keys) { calls.push(['readMessages', keys]); },
+    async updateBlockStatus(jid, action) { calls.push(['block', jid, action]); },
+    async updateMediaMessage() {},
+    end() { calls.push(['end']); }
+  };
+}
+
+test('normalizes phone identifiers to Baileys JIDs', () => {
+  assert.equal(toWhatsAppJid('233555000111'), '233555000111@s.whatsapp.net');
+  assert.equal(toWhatsAppJid('233555000111@c.us'), '233555000111@s.whatsapp.net');
+  assert.equal(toWhatsAppJid('status@broadcast'), 'status@broadcast');
+});
+
+test('extracts common WhatsApp message text', () => {
+  assert.equal(getMessageText({ conversation: 'hello' }), 'hello');
+  assert.equal(getMessageText({ extendedTextMessage: { text: 'details' } }), 'details');
+  assert.equal(getMessageText({ imageMessage: { caption: 'photo caption' } }), 'photo caption');
+});
+
+test('wraps a Baileys message and preserves reply and reaction behavior', async () => {
+  const socket = createSocket();
+  const adapter = new BaileysClientAdapter(socket, {
+    normalizeMessageContent: value => value
+  });
+  const raw = {
+    key: { remoteJid: '233555000222@s.whatsapp.net', id: 'message-1', fromMe: false },
+    message: { conversation: '.ping' },
+    messageTimestamp: 100
+  };
+
+  const message = adapter.wrapMessage(raw);
+  assert.equal(message.body, '.ping');
+  assert.equal(message.from, '233555000222@s.whatsapp.net');
+  assert.equal(message.fromMe, false);
+  assert.equal(message.hasMedia, false);
+
+  await message.reply('Pong');
+  await message.react('❤️');
+
+  assert.equal(socket.calls[0][0], 'sendMessage');
+  assert.deepEqual(socket.calls[0][2], { text: 'Pong' });
+  assert.deepEqual(socket.calls[0][3], { quoted: raw });
+  assert.deepEqual(socket.calls[1][2], {
+    react: { text: '❤️', key: raw.key }
+  });
+});
+
+test('downloads ordinary media as the legacy base64 media shape', async () => {
+  const socket = createSocket();
+  const adapter = new BaileysClientAdapter(socket, {
+    normalizeMessageContent: value => value,
+    downloadMediaMessage: async () => Buffer.from('media-bytes')
+  });
+  const message = adapter.wrapMessage({
+    key: { remoteJid: '233555000222@s.whatsapp.net', id: 'image-1' },
+    message: { imageMessage: { mimetype: 'image/png', caption: 'test image' } }
+  });
+
+  assert.equal(message.hasMedia, true);
+  const media = await message.downloadMedia();
+  assert.equal(media.mimetype, 'image/png');
+  assert.equal(Buffer.from(media.data, 'base64').toString(), 'media-bytes');
+});
+
+test('does not expose view-once media as downloadable ordinary media', async () => {
+  const socket = createSocket();
+  const adapter = new BaileysClientAdapter(socket, {
+    normalizeMessageContent: value => value,
+    downloadMediaMessage: async () => Buffer.from('private-media')
+  });
+  const message = adapter.wrapMessage({
+    key: { remoteJid: '233555000222@s.whatsapp.net', id: 'view-once-1' },
+    message: {
+      viewOnceMessageV2: {
+        message: { imageMessage: { mimetype: 'image/jpeg' } }
+      }
+    }
+  });
+
+  assert.equal(message.hasMedia, false);
+  assert.equal(await message.downloadMedia(), null);
+});
