@@ -10,7 +10,7 @@ module.exports = {
   description: 'Find and send an authorized downloadable song',
 
   async execute(context = {}, args = []) {
-    const query = (Array.isArray(args) ? args : String(args || '').trim().split(/\\s+/))
+    const query = (Array.isArray(args) ? args : String(args || '').trim().split(/\s+/))
       .filter(Boolean)
       .join(' ')
       .trim();
@@ -28,12 +28,9 @@ module.exports = {
           query + '". No unlicensed copy was downloaded. Try a different title or artist.';
       }
 
-      return '🎵 *AUDIO SENT*
-
-' + result.title + '
-Artist/creator: ' +
-        result.creator + '
-The playable audio was sent to this chat.';
+      return '🎵 *AUDIO SENT*\n\n' + result.title +
+        '\nArtist/creator: ' + result.creator +
+        '\nThe playable audio was sent to this chat.';
     } catch (error) {
       console.error('[Song] Authorized media delivery failed:', error?.stack || error);
       return '🎵 Song delivery could not be completed: ' +
