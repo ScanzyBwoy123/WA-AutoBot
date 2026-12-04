@@ -9,6 +9,6 @@
     "postinstall": "npm --prefix backend install --omit=dev",
     "start": "npm --prefix backend start",
     "test": "node --test backend/tests/*.test.js",
-    "check:browser": "npm --prefix backend run check:browser"
+    "check:transport": "npm --prefix backend run check:transport"
   }
 }
