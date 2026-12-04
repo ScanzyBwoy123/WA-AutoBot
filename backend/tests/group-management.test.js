@@ -149,6 +149,26 @@ test('.kick refuses to remove the group owner or another administrator', async (
   assert.equal(adminCase.calls.some(call => call[0] === 'groupParticipantsUpdate'), false);
 });
 
+test('.kick blocks attempts to remove the bot account itself', async () => {
+  const { context, calls } = createGroupContext();
+  const result = await router.execute(context, '.kick 233555000111 confirm');
+
+  assert.match(result, /bot account cannot remove itself/);
+  assert.equal(calls.some(call => call[0] === 'groupParticipantsUpdate'), false);
+});
+
+test('.kick resolves a phone-number alias when the participant primary ID is a LID', async () => {
+  const { context, calls, members } = createGroupContext();
+  members[2].id = '987654321@lid';
+  members[2].phoneNumber = '233555000333@s.whatsapp.net';
+
+  const result = await router.execute(context, '.kick 233555000333 confirm');
+
+  assert.match(result, /was removed from the group/);
+  const update = calls.find(call => call[0] === 'groupParticipantsUpdate');
+  assert.deepEqual(update[2], ['987654321@lid']);
+});
+
 test('.kick refuses commands not authored by the connected WhatsApp account', async () => {
   const { context, calls } = createGroupContext();
   context.message.fromMe = false;
