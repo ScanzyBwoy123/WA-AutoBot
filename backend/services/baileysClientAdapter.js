@@ -58,8 +58,9 @@ class BaileysClientAdapter extends EventEmitter {
   setInfo(user) {
     const jid = user?.id || '';
     const userNumber = jid.split('@')[0].split(':')[0];
-    this.info.wid = jid
-      ? { _serialized: jid, user: userNumber }
+    const canonicalJid = userNumber ? `${userNumber}@s.whatsapp.net` : jid;
+    this.info.wid = canonicalJid
+      ? { _serialized: canonicalJid, user: userNumber }
       : null;
   }
 
