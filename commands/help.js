@@ -14,6 +14,10 @@ module.exports = {
       '.ping - Check bot response\n' +
       '.status - Show bot status\n' +
       '.support - Contact support\n\n' +
+      '🛡️ *Group Moderation*\n' +
+      '.warn @member reason - Issue a member warning\n' +
+      '.warnings @member - View warning history\n' +
+      '.resetwarn @member - Clear warning history\n\n' +
       '⚙️ *Automation*\n' +
       '.autoview on - Automatically view statuses\n' +
       '.autoview off - Stop automatic status viewing\n' +
