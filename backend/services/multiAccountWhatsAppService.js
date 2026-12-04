@@ -153,6 +153,57 @@ class MultiAccountWhatsAppService {
     return this.messageStores.get(normalized);
   }
 
+  getMessageKeyCandidates(key) {
+    if (!key?.remoteJid || !key?.id) return [];
+    const participants = [
+      key.participant,
+      key.participantPn,
+      key.participantAlt,
+      ''
+    ];
+    return [...new Set(participants)].map(participant =>
+      [
+        key.fromMe === true ? 'true' : 'false',
+        key.remoteJid,
+        key.id,
+        participant
+      ].filter(Boolean).join('_')
+    );
+  }
+
+  isRevokeProtocolMessage(raw, baileys) {
+    const protocol = raw?.message?.protocolMessage;
+    if (!protocol?.key) return false;
+    const revokeType = baileys?.proto?.Message?.ProtocolMessage?.Type?.REVOKE;
+    return protocol.type === revokeType ||
+      protocol.type === 'REVOKE' ||
+      String(protocol.type || '').toUpperCase() === 'REVOKE';
+  }
+
+  isRevokeMessageUpdate(item, baileys) {
+    const stubType = item?.update?.messageStubType;
+    const revokeType = baileys?.WAMessageStubType?.REVOKE;
+    return stubType === revokeType ||
+      stubType === 'REVOKE' ||
+      String(stubType || '').toUpperCase() === 'REVOKE';
+  }
+
+  async handleMessageRevokeKey(phone, key, source = 'unknown') {
+    if (!multiAccountService.getAntiDelete(phone)) return false;
+    const store = this.getMessageStore(phone);
+    const candidates = this.getMessageKeyCandidates(key);
+    const cachedId = candidates.find(id => store.has(id));
+    if (!cachedId) {
+      console.warn(
+        `[AntiDelete] Revocation received via ${source}, but no cached message matched for ${phone} (chat=${key?.remoteJid || 'unknown'}, id=${key?.id || 'unknown'}).`
+      );
+      return false;
+    }
+    return this.handleMessageRevoke(phone, {
+      id: { _serialized: cachedId }
+    });
+  }
+
   async cacheMessage(phone, message) {
     try {
       if (!multiAccountService.getAntiDelete(phone)) return false;
@@ -286,6 +337,14 @@ class MultiAccountWhatsAppService {
     socket.ev.on('messages.upsert', async event => {
       if (event?.type !== 'notify') return;
       for (const raw of event.messages || []) {
+        if (this.isRevokeProtocolMessage(raw, baileys)) {
+          await this.handleMessageRevokeKey(
+            phone,
+            raw.message.protocolMessage.key,
+            'messages.upsert protocolMessage'
+          );
+          continue;
+        }
         const message = client.wrapMessage(raw);
         if (!message) continue;
 
@@ -327,19 +386,22 @@ class MultiAccountWhatsAppService {
     socket.ev.on('messages.delete', async event => {
       if (!multiAccountService.getAntiDelete(phone)) return;
       const keys = Array.isArray(event?.keys) ? event.keys : [];
-      const store = this.getMessageStore(phone);
       for (const key of keys) {
-        const remoteJid = key?.remoteJid || '';
-        const serialized = [
-          key?.fromMe ? 'true' : 'false',
-          remoteJid,
-          key?.id || '',
-          key?.participant || ''
-        ].filter(Boolean).join('_');
-        if (!store.has(serialized)) continue;
-        await this.handleMessageRevoke(phone, {
-          id: { _serialized: serialized }
-        });
+        await this.handleMessageRevokeKey(phone, key, 'messages.delete');
+      }
+    });
+
+    // Baileys can also report revocations as message-stub updates.
+    socket.ev.on('messages.update', async updates => {
+      if (!multiAccountService.getAntiDelete(phone)) return;
+      const items = Array.isArray(updates) ? updates : [];
+      for (const item of items) {
+        if (!this.isRevokeMessageUpdate(item, baileys)) continue;
+        await this.handleMessageRevokeKey(
+          phone,
+          item.key,
+          'messages.update REVOKE'
+        );
       }
     });
 
