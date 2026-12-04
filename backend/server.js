@@ -34,7 +34,11 @@ app.use(cors({
   origin: [
     'https://phenomenal-starburst-cd9078.netlify.app',
     'http://localhost:5173',
-    'http://localhost:3000'
+    'http://localhost:3000',
+    ...String(process.env.ADMIN_ALLOWED_ORIGINS || '')
+      .split(',')
+      .map(origin => origin.trim())
+      .filter(Boolean)
   ],
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
