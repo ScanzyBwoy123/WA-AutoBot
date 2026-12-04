@@ -168,12 +168,15 @@ class GroupManagementService {
         : `${raw.replace(/\D/g, '')}@s.whatsapp.net`;
       if (target === '@s.whatsapp.net') continue;
 
+      const targetJids = identityJids(target);
       const match = group.participants.find(item => {
-        const id = participantJid(item);
-        if (id === target) return true;
+        const participantJids = participantIdentityJids(item);
+        if ([...targetJids].some(jid => participantJids.has(jid))) return true;
+
         const targetUser = target.split('@')[0];
-        const idUser = id.split('@')[0];
-        return targetUser && idUser === targetUser;
+        return targetUser && [...participantJids].some(jid =>
+          jid.split('@')[0] === targetUser
+        );
       });
       if (match) return participantJid(match);
     }
