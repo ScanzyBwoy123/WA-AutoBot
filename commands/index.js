@@ -1210,7 +1210,7 @@ async function viewStatusCommand(
 */
 
 async function pairStatusCommand(context = {}) {
-  const phone = String(context?.phone || '').replace(/\\D/g, '');
+  const phone = String(context?.phone || '').replace(/\D/g, '');
 
   if (!phone) {
     return '❌ Could not identify the WhatsApp account.';
@@ -1253,10 +1253,10 @@ async function pairStatusCommand(context = {}) {
         : 'Not started';
 
     return (
-      '🔐 *PAIRING STATUS*\\n\\n' +
-      `📱 Account: ${phone}\\n` +
-      `🔗 Connection: ${connection}\\n` +
-      `📋 Pairing: ${pairingState}\\n` +
+      '🔐 *PAIRING STATUS*\n\n' +
+      `📱 Account: ${phone}\n` +
+      `🔗 Connection: ${connection}\n` +
+      `📋 Pairing: ${pairingState}\n` +
       `🧾 Account plan: ${result.status || 'Unknown'}`
     );
   } catch (error) {
@@ -1274,11 +1274,11 @@ async function pairCommand(
   context,
   args = []
 ) {
-  const phone = String(args?.[0] || context?.phone || '').replace(/\\D/g, '');
+  const phone = String(args?.[0] || context?.phone || '').replace(/\D/g, '');
   const service = context?.service;
 
   if (!phone) {
-    return '❌ Please provide a phone number.\\n\\nExample:\\n`.pair 233XXXXXXXXX`';
+    return '❌ Please provide a phone number.\n\nExample:\n`.pair 233XXXXXXXXX`';
   }
 
   try {
@@ -1289,7 +1289,7 @@ async function pairCommand(
         ? result
         : result?.pairingCode || result?.code || result?.data?.pairingCode;
 
-      if (code) return '🔐 *PAIRING CODE*\\n\\n' + 'Code: ' + String(code);
+      if (code) return '🔐 *PAIRING CODE*\n\n' + 'Code: ' + String(code);
       if (result?.registered) return '✅ This WhatsApp account is already registered and does not need a pairing code.';
       throw new Error(result?.message || 'Pairing code was not returned.');
     }
@@ -1299,7 +1299,7 @@ async function pairCommand(
       ? result
       : result?.pairingCode || result?.code || result?.data?.pairingCode;
 
-    if (code) return '🔐 *PAIRING CODE*\\n\\n' + 'Code: ' + String(code);
+    if (code) return '🔐 *PAIRING CODE*\n\n' + 'Code: ' + String(code);
     if (result?.registered) return '✅ This WhatsApp account is already registered and does not need a pairing code.';
     if (result && typeof result === 'object' && result.success === true) {
       return '⏳ Pairing has started. Please wait, then request the code again.';
