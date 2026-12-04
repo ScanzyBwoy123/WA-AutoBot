@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { api } from './services/api';
 import {
   Rocket,
   Smartphone,
@@ -20,35 +21,6 @@ import {
   CircleCheck,
   Loader2,
 } from 'lucide-react';
-const API_BASE =
-  import.meta.env.VITE_API_URL ||
-  'https://wa-autobot.onrender.com/api';
-async function apiRequest(url, options = {}) {
-  const response = await fetch(url, {
-    ...options,
-    headers: {
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-      ...(options.headers || {}),
-    },
-  });
-  const text = await response.text();
-  let data;
-  try {
-    data = text ? JSON.parse(text) : {};
-  } catch {
-    throw new Error(
-      `Invalid server response (${response.status})`
-    );
-  }
-  if (!response.ok) {
-    throw new Error(
-      data?.message ||
-      data?.error ||
-      `Request failed (${response.status})`
-    );
-  }
-  return data;
-}
 function normalizePhone(value) {
   return String(value || '').replace(/\D/g, '');
 }
@@ -102,15 +74,7 @@ export default function Deployment() {
     setMessage('Registering your WhatsApp account...');
     setLoadingCode(true);
     try {
-      const result = await apiRequest(
-        `${API_BASE}/pair/register`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            phone: normalized,
-          }),
-        }
-      );
+      const result = await api.registerAccount({ phone: normalized });
       if (!result?.success) {
         throw new Error(
           result?.message ||
@@ -124,9 +88,11 @@ export default function Deployment() {
       setPhone(normalized);
       setRegistered(true);
       setConnected(false);
-      setMessage(
-        'Account registered. Preparing your pairing code...'
-      );
+      setMessage('Account registered. Starting WhatsApp Web...');
+      const started = await api.startBot();
+      if (!started?.success) {
+        throw new Error(started?.error || started?.message || 'Unable to start the WhatsApp session.');
+      }
       await requestPairingCode(normalized);
     } catch (err) {
       setError(
@@ -144,9 +110,7 @@ export default function Deployment() {
     setMessage('Requesting WhatsApp pairing code...');
     setLoadingCode(true);
     try {
-      const result = await apiRequest(
-        `${API_BASE}/pairing-code/${normalized}`
-      );
+      const result = await api.getPairingCode(normalized);
       const code =
         result?.data?.pairingCode ||
         result?.pairingCode ||
@@ -180,9 +144,7 @@ export default function Deployment() {
     if (!normalized) return;
     setCheckingStatus(true);
     try {
-      const result = await apiRequest(
-        `${API_BASE}/pair/status/${normalized}`
-      );
+      const result = await api.getAccountStatus(normalized);
       const whatsapp =
         result?.data?.whatsapp ||
         result?.whatsapp ||
@@ -220,12 +182,7 @@ export default function Deployment() {
     setMessage('Starting WA-AutoBot on the server...');
     setDeploying(true);
     try {
-      const result = await apiRequest(
-        `${API_BASE}/accounts/${normalized}/start`,
-        {
-          method: 'POST',
-        }
-      );
+      const result = await api.startBot();
       if (!result?.success) {
         throw new Error(
           result?.message ||
