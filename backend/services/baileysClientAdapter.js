@@ -174,7 +174,8 @@ class BaileysClientAdapter extends EventEmitter {
 
     let payload;
     if (typeof content === 'string') {
-      payload = { text: content };
+      const mentions = (options.mentions || []).map(toWhatsAppJid);
+      payload = { text: content, ...(mentions.length ? { mentions } : {}) };
     } else if (Buffer.isBuffer(content)) {
       payload = { document: content, fileName: 'file.bin' };
     } else if (content && typeof content === 'object' && typeof content.data === 'string') {
