@@ -206,7 +206,10 @@ async function askQuestion({ question, requester, conversationId = requester, me
   let savedMemoryContext = '';
   if (memoryIdentity) {
     try {
-      const savedMemories = require('./longTermMemory').list(memoryIdentity).slice(0, 15);
+      const longTermMemory = require('./longTermMemory');
+      const savedMemories = longTermMemory.isEnabled(memoryIdentity)
+        ? longTermMemory.list(memoryIdentity).slice(0, 15)
+        : [];
       if (savedMemories.length) {
         savedMemoryContext = '\n\nRelevant saved details about this speaker (use only when relevant; do not assume they are current if time-sensitive):\n' + savedMemories.map(item => '- ' + item.fact).join('\n');
       }
