@@ -28,7 +28,12 @@ module.exports = {
       '.tr <language> <text> - Translation shortcut\n' +
       '.ask <question> - Ask the AI assistant with recent chat context\n' +
       '.ai <question> - AI assistant shortcut\n' +
-      '.askreset - Clear your recent AI conversation context\n\n' +
+      '.askreset - Clear your recent AI conversation context\n' +
+      '.memories - View your saved long-term memories\n' +
+      '.forget <ID> - Delete one saved memory\n' +
+      '.forgetall - Delete all your saved memories\n' +
+      '.memoryoff - Stop automatic memory saving\n' +
+      '.memoryon - Resume automatic memory saving\n\n' +
       '🎵 *Media*\n' +
       '.play <song> - Play/download a song\n' +
       '.song <song> - Search for a song\n' +
