@@ -267,5 +267,5 @@ test('.poll rejects private chats and invalid option counts', async () => {
     message: { from: '120363000000000000@g.us' },
     client: { sendMessage() { throw new Error('must not send'); } }
   }, '.poll "Question?" "Yes"');
-  assert.match(invalidResult, /2 and 12 options/);
+  assert.match(invalidResult, /Provide 2–12 options/);
 });
