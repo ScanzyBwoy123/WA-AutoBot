@@ -295,6 +295,14 @@ class MultiAccountWhatsAppService {
     return this.getClient(phone)?.info?.wid?._serialized || null;
   }
 
+  isOwnerSelfChat(phone, message) {
+    const ownerJid = String(this.getOwnerJid(phone) || '').trim().toLowerCase();
+    const chatJid = String(message?.chatId || message?.from || '').trim().toLowerCase()
+      .replace(/@c\\.us$/i, '@s.whatsapp.net');
+    const normalizedOwner = ownerJid.replace(/@c\\.us$/i, '@s.whatsapp.net');
+    return Boolean(ownerJid && chatJid && chatJid === normalizedOwner);
+  }
+
   getStatusConfig(phone) {
     const account = multiAccountService.getAccount(this.normalizeNumber(phone));
     return {
@@ -415,6 +423,22 @@ class MultiAccountWhatsAppService {
           const accountStatus = multiAccountService.checkAccount(phone);
           if (accountStatus?.active === true) {
             await this.handleCommand(message, phone);
+          }
+        } else if (
+          message.fromMe === true &&
+          this.isOwnerSelfChat(phone, message)
+        ) {
+          try {
+            await conversationalAI.handleIncomingMessage({
+              phone,
+              message,
+              accountService: multiAccountService,
+              aiProvider,
+              client,
+              isOwnerSelfChat: true
+            });
+          } catch (error) {
+            console.error(`[ConversationalAI] Owner self-chat failed for ${phone}:`, error?.message || error);
           }
         }
       }
