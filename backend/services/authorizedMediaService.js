@@ -461,26 +461,26 @@ async function deliverMedia(context, query, kind) {
   const licenceText = media.licenseUrl ? '\nLicence: ' + media.licenseUrl : '';
   const sourceText = '\nSource: ' + media.sourceUrl;
 
-  let acknowledgement;
-  if (kind === 'video') {
-    acknowledgement = await client.sendMessage(destination, {
-      video: media.buffer,
-      mimetype: media.mimetype,
-      caption: attribution + licenceText + sourceText
-    });
-  } else {
-    acknowledgement = await client.sendMessage(destination, {
-      audio: media.buffer,
-      mimetype: media.mimetype,
-      ptt: false
-    });
+  const acknowledgement = kind === 'video'
+    ? await client.sendMessage(destination, {
+        video: media.buffer,
+        mimetype: media.mimetype,
+        caption: attribution + licenceText + sourceText
+      })
+    : await client.sendMessage(destination, {
+        audio: media.buffer,
+        mimetype: media.mimetype,
+        ptt: false
+      });
+
+  const messageId = assertWhatsAppAccepted(acknowledgement, kind);
+  console.log('[AuthorizedMedia] WhatsApp accepted ' + kind + ' attachment:', messageId);
+
+  if (kind === 'audio') {
     await client.sendMessage(destination, {
       text: '🎵 ' + attribution + licenceText + sourceText
     });
   }
-
-  const messageId = assertWhatsAppAccepted(acknowledgement, kind);
-  console.log('[AuthorizedMedia] WhatsApp accepted ' + kind + ' attachment:', messageId);
 
   return {
     title: media.title,
