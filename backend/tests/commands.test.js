@@ -155,7 +155,7 @@ test('.pair registers an explicitly supplied new number before requesting its co
     multiAccountService: accountService,
     service: {
       async isOwnerSelfChat(phone, message) {
-        return phone === '233501234567' && message.fromMe === true;
+        return phone === '233554279349' && message.fromMe === true;
       },
       requestPairingCode(phone) {
         requestedPhone = phone;
