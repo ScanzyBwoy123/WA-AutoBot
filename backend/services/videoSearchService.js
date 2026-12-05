@@ -1,6 +1,7 @@
 'use strict';
 
 const { searchYouTube } = require('ytsearch.js');
+const { matchesRequestedMedia } = require('./authorizedMediaService');
 
 const USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
@@ -64,7 +65,7 @@ function fallbackVideoSearch(query, limit) {
     const seen = new Set();
 
     function visit(value) {
-      if (!value || typeof value !== 'object' || found.length >= limit) return;
+      if (!value || typeof value !== 'object' || found.length >= limit * 4) return;
 
       if (value.videoRenderer && typeof value.videoRenderer === 'object') {
         const video = value.videoRenderer;
@@ -122,6 +123,13 @@ function normalizeVideos(videos, limit) {
   }).filter(video => video.url).slice(0, limit);
 }
 
+function filterMatchingVideos(videos, query, limit = 5) {
+  const safeLimit = Math.min(Math.max(Number(limit) || 5, 1), 5);
+  return normalizeVideos(videos, 20)
+    .filter(video => matchesRequestedMedia(query, video.title, video.channel))
+    .slice(0, safeLimit);
+}
+
 async function searchVideo(query, limit = 5) {
   const term = String(query || '').trim();
   if (!term) throw new Error('A video search query is required.');
@@ -134,14 +142,18 @@ async function searchVideo(query, limit = 5) {
       type: 'video',
       limit: 10
     });
-    const videos = normalizeVideos(result?.videos, resultLimit);
+    const videos = filterMatchingVideos(result?.videos, term, resultLimit);
     if (videos.length) return videos;
   } catch (error) {
     primaryError = error;
   }
 
   try {
-    const fallbackVideos = await fallbackVideoSearch(term, resultLimit);
+    const fallbackVideos = filterMatchingVideos(
+      await fallbackVideoSearch(term, resultLimit),
+      term,
+      resultLimit
+    );
     if (fallbackVideos.length) return fallbackVideos;
     throw new Error('The fallback search returned no video entries.');
   } catch (fallbackError) {
@@ -154,4 +166,4 @@ async function searchVideo(query, limit = 5) {
   }
 }
 
-module.exports = { searchVideo };
+module.exports = { searchVideo, filterMatchingVideos };
