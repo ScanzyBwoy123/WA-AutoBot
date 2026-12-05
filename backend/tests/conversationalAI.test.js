@@ -1,0 +1,77 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  isEligiblePrivateMessage,
+  handleIncomingMessage
+} = require('../services/conversationalAI');
+
+function message(overrides = {}) {
+  return {
+    from: '15550001111@s.whatsapp.net',
+    chatId: '15550001111@s.whatsapp.net',
+    fromMe: false,
+    isStatus: false,
+    body: 'Hello there',
+    reply: async () => {},
+    ...overrides
+  };
+}
+
+test('accepts ordinary private incoming messages', () => {
+  assert.equal(isEligiblePrivateMessage(message()), true);
+});
+
+test('ignores group, status, self-authored and command messages', () => {
+  assert.equal(isEligiblePrivateMessage(message({ chatId: '123@g.us', from: '123@g.us' })), false);
+  assert.equal(isEligiblePrivateMessage(message({ chatId: 'status@broadcast', from: 'status@broadcast' })), false);
+  assert.equal(isEligiblePrivateMessage(message({ fromMe: true })), false);
+  assert.equal(isEligiblePrivateMessage(message({ body: '.help' })), false);
+});
+
+test('does not call AI when the account AI setting is off', async () => {
+  let called = false;
+  const result = await handleIncomingMessage({
+    phone: '15550000000',
+    message: message(),
+    accountService: {
+      getAccount: () => ({ aiEnabled: false }),
+      checkAccount: () => ({ active: true })
+    },
+    aiProvider: { askQuestion: async () => { called = true; } }
+  });
+  assert.equal(result.handled, false);
+  assert.equal(called, false);
+});
+
+test('replies naturally and uses the isolated conversation identity', async () => {
+  let captured;
+  let replyText = '';
+  const incoming = message({
+    reply: async text => { replyText = text; }
+  });
+  const aiProvider = {
+    getAskConversationId: context => [context.phone, context.message.chatId].join('|'),
+    getAskMemoryIdentity: () => 'memory-identity',
+    askQuestion: async options => {
+      captured = options;
+      return 'Hello! How can I help?';
+    }
+  };
+
+  const result = await handleIncomingMessage({
+    phone: '15550000000',
+    message: incoming,
+    accountService: {
+      getAccount: () => ({ aiEnabled: true }),
+      checkAccount: () => ({ active: true })
+    },
+    aiProvider
+  });
+
+  assert.equal(result.handled, true);
+  assert.equal(captured.conversationId, '15550000000|15550001111@s.whatsapp.net');
+  assert.equal(captured.memoryIdentity, 'memory-identity');
+  assert.equal(replyText, 'Hello! How can I help?');
+});
