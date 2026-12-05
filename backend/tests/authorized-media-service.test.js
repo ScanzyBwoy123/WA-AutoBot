@@ -210,3 +210,42 @@ test('matches requested video terms across title and creator without accepting u
   assert.equal(matchesRequestedMedia('Faded Alan Walker', "'Tis a Faded Picture", 'Florrie Forde'), false);
   assert.equal(matchesRequestedAudio('Faded', 'Faded Extended Mix', 'Alan Walker'), false);
 });
+
+test('rejects unrelated Internet Archive video results before downloading them', async t => {
+  const calls = [];
+  const originalFetch = global.fetch;
+  t.after(() => { global.fetch = originalFetch; });
+  global.fetch = async url => {
+    const address = String(url);
+    calls.push(address);
+    if (address.includes('archive.org/advancedsearch.php')) {
+      return new Response(JSON.stringify({
+        response: {
+          docs: [{
+            identifier: 'unrelated-video',
+            title: "'Tis a Faded Picture",
+            creator: 'Florrie Forde'
+          }]
+        }
+      }), { status: 200 });
+    }
+    if (address.includes('archive.org/metadata/unrelated-video')) {
+      return new Response(JSON.stringify({
+        metadata: {
+          title: "'Tis a Faded Picture",
+          creator: 'Florrie Forde',
+          licenseurl: 'https://creativecommons.org/publicdomain/zero/1.0/'
+        },
+        files: [{ name: 'picture.mp4', size: 1024, source: 'original' }]
+      }), { status: 200 });
+    }
+    if (address.includes('commons.wikimedia.org/w/api.php')) {
+      return new Response(JSON.stringify({ query: { pages: {} } }), { status: 200 });
+    }
+    throw new Error('Unexpected media request: ' + address);
+  };
+
+  const media = await findMedia('Faded Alan Walker', 'video');
+  assert.equal(media, null);
+  assert.equal(calls.some(url => url.includes('/download/')), false);
+});
