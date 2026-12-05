@@ -78,7 +78,11 @@ function createMemoryStore(dataDirectory) {
   function setEnabled(owner, enabled) {
     if (!owner) return false;
     state.disabled = state.disabled.filter(item => item !== owner);
-    if (!enabled) state.disabled.push(owner);
+    if (!enabled) {
+      state.disabled.push(owner);
+      pending.delete(owner);
+      lastExtraction.delete(owner);
+    }
     return persist();
   }
 
