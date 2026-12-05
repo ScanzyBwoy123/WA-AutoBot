@@ -245,6 +245,10 @@ function getAskConversationId(context) {
 }
 
 function getAskMemoryIdentity(context) {
+  const chatId = String(context?.message?.chatId || context?.message?.from || '');
+  // Saved personal details are only injected into private-chat AI requests.
+  // Group messages are still captured separately for later private use.
+  if (/@g\.us$/i.test(chatId)) return null;
   return require('./longTermMemory').getMemoryIdentity(context);
 }
 
