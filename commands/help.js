@@ -23,6 +23,9 @@ module.exports = {
       '.autoview off - Stop automatic status viewing\n' +
       '.autolike on - Automatically react to statuses\n' +
       '.autolike off - Stop automatic reactions\n\n' +
+      '🧠 *AI & Productivity*\n' +
+      '.translate <language> <text> - Translate text\n' +
+      '.tr <language> <text> - Translation shortcut\n\n' +
       '🎵 *Media*\n' +
       '.play <song> - Play/download a song\n' +
       '.song <song> - Search for a song\n' +
