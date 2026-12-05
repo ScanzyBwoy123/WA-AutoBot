@@ -5,8 +5,16 @@ const assert = require('node:assert/strict');
 const {
   getWhatsAppAudioMimeType,
   assertWhatsAppAccepted,
+  matchesRequestedAudio,
   findMedia
 } = require('../services/authorizedMediaService');
+
+test('matches requested audio against title and artist, rejecting similar-title false matches', () => {
+  assert.equal(matchesRequestedAudio('Faded Alan Walker', 'Faded', 'Alan Walker'), true);
+  assert.equal(matchesRequestedAudio('Alan Walker Faded', 'Faded', 'Alan Walker'), true);
+  assert.equal(matchesRequestedAudio('Faded Alan Walker', "'Tis a Faded Picture", 'Florrie Forde'), false);
+  assert.equal(matchesRequestedAudio('Faded Alan Walker', 'Faded', 'Florrie Forde'), false);
+});
 
 test('accepts MP3 audio as a WhatsApp-playable format', () => {
   assert.equal(
