@@ -22,21 +22,26 @@ module.exports = {
       );
     }
 
-    const conversationId = aiProvider.getAskConversationId(context);
-    const requester = conversationId;
-
     try {
       // .reload refreshes command files but may leave backend services cached.
-      if (typeof aiProvider.askQuestion !== 'function') {
+      if (
+        typeof aiProvider.askQuestion !== 'function' ||
+        typeof aiProvider.getAskConversationId !== 'function'
+      ) {
         const providerPath = require.resolve(aiProviderPath);
         delete require.cache[providerPath];
         aiProvider = require(providerPath);
       }
 
-      if (typeof aiProvider.askQuestion !== 'function') {
-        throw new Error('AI provider is loaded without the askQuestion function.');
+      if (
+        typeof aiProvider.askQuestion !== 'function' ||
+        typeof aiProvider.getAskConversationId !== 'function'
+      ) {
+        throw new Error('AI provider is missing required conversation-memory functions.');
       }
 
+      const conversationId = aiProvider.getAskConversationId(context);
+      const requester = conversationId;
       const answer = await aiProvider.askQuestion({
         question,
         requester,
