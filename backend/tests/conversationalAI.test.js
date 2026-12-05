@@ -75,3 +75,49 @@ test('replies naturally and uses the isolated conversation identity', async () =
   assert.equal(captured.memoryIdentity, 'memory-identity');
   assert.equal(replyText, 'Hello! How can I help?');
 });
+
+
+test('acknowledges the sender when the AI provider fails', async () => {
+  let replyText = '';
+  const incoming = message({
+    reply: async text => { replyText = text; }
+  });
+  const result = await handleIncomingMessage({
+    phone: '15550000000',
+    message: incoming,
+    accountService: {
+      getAccount: () => ({ aiEnabled: true }),
+      checkAccount: () => ({ active: true })
+    },
+    aiProvider: {
+      getAskConversationId: () => 'conversation',
+      getAskMemoryIdentity: () => null,
+      askQuestion: async () => { throw new Error('provider timeout'); }
+    }
+  });
+
+  assert.equal(result.handled, true);
+  assert.equal(result.reason, 'AI_GENERATION_FAILED');
+  assert.match(replyText, /I received your message/i);
+  assert.doesNotMatch(replyText, /provider timeout/i);
+});
+
+test('acknowledges the sender when AI service functions are unavailable', async () => {
+  let replyText = '';
+  const incoming = message({
+    reply: async text => { replyText = text; }
+  });
+  const result = await handleIncomingMessage({
+    phone: '15550000000',
+    message: incoming,
+    accountService: {
+      getAccount: () => ({ aiEnabled: true }),
+      checkAccount: () => ({ active: true })
+    },
+    aiProvider: {}
+  });
+
+  assert.equal(result.handled, true);
+  assert.equal(result.reason, 'AI_SERVICE_UNAVAILABLE');
+  assert.match(replyText, /I received your message/i);
+});
