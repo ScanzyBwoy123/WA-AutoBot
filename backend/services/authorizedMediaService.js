@@ -559,10 +559,10 @@ async function deliverMedia(context, query, kind) {
   if (!media) return null;
 
   if (media.linkOnly) {
-    const albumLine = media.album ? '\\nAlbum: ' + media.album : '';
+    const albumLine = media.album ? '\nAlbum: ' + media.album : '';
     const message = '🎵 ' + media.title + ' — ' + media.creator +
-      albumLine + '\\nOfficial listening link: ' + media.officialUrl +
-      '\\nThis catalogue result is available through the official music service; a downloadable full audio file was not available from the connected licensed sources.';
+      albumLine + '\nOfficial listening link: ' + media.officialUrl +
+      '\nThis catalogue result is available through the official music service; a downloadable full audio file was not available from the connected licensed sources.';
     const acknowledgement = await client.sendMessage(destination, { text: message });
     if (!acknowledgement?.key?.id) {
       throw new Error('WhatsApp did not acknowledge the official song link message.');
