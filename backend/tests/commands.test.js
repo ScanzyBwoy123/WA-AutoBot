@@ -269,3 +269,66 @@ test('.poll rejects private chats and invalid option counts', async () => {
   }, '.poll "Question?" "Yes"');
   assert.match(invalidResult, /Provide 2–12 options/);
 });
+
+
+test('.vv privately forwards quoted ordinary media to the connected owner inbox without replying in chat', async () => {
+  let destination = null;
+  let forwarded = null;
+  const result = await router.execute({
+    message: {
+      fromMe: true,
+      async downloadQuotedMedia() {
+        return { mimetype: 'image/png', data: Buffer.from('ordinary-image').toString('base64') };
+      }
+    },
+    client: {
+      info: { wid: { _serialized: '233554279349@s.whatsapp.net' } },
+      async sendMessage(jid, media) {
+        destination = jid;
+        forwarded = media;
+      }
+    }
+  }, '.vv');
+
+  assert.equal(result, null);
+  assert.equal(destination, '233554279349@s.whatsapp.net');
+  assert.equal(Buffer.from(forwarded.data, 'base64').toString(), 'ordinary-image');
+});
+
+test('.vv refuses messages not sent by the connected account owner', async () => {
+  let sendCalled = false;
+  const result = await router.execute({
+    message: {
+      fromMe: false,
+      async downloadQuotedMedia() {
+        throw new Error('must not download');
+      }
+    },
+    client: {
+      info: { wid: { _serialized: '233554279349@s.whatsapp.net' } },
+      async sendMessage() { sendCalled = true; }
+    }
+  }, '.vv');
+
+  assert.match(result, /Use .vv from your own WhatsApp account/);
+  assert.equal(sendCalled, false);
+});
+
+test('.vv reports that view-once media cannot be forwarded', async () => {
+  let sendCalled = false;
+  const result = await router.execute({
+    message: {
+      fromMe: true,
+      async downloadQuotedMedia() {
+        throw new Error('View-once media is protected and cannot be downloaded or forwarded.');
+      }
+    },
+    client: {
+      info: { wid: { _serialized: '233554279349@s.whatsapp.net' } },
+      async sendMessage() { sendCalled = true; }
+    }
+  }, '.vv');
+
+  assert.match(result, /View-once media is protected/);
+  assert.equal(sendCalled, false);
+});
