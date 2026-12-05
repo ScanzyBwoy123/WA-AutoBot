@@ -133,6 +133,8 @@ function createMemoryStore(dataDirectory) {
     state.memories = state.memories.filter(item => !(item.owner === owner && item.id === id));
     if (state.memories.length === before) return false;
     revisions.set(owner, (revisions.get(owner) || 0) + 1);
+    pending.delete(owner);
+    lastExtraction.delete(owner);
     persist();
     return true;
   }
@@ -143,6 +145,8 @@ function createMemoryStore(dataDirectory) {
     state.memories = state.memories.filter(item => item.owner !== owner);
     const removed = before - state.memories.length;
     revisions.set(owner, (revisions.get(owner) || 0) + 1);
+    pending.delete(owner);
+    lastExtraction.delete(owner);
     persist();
     return removed;
   }
@@ -198,7 +202,7 @@ function createMemoryStore(dataDirectory) {
 
 function isSensitiveText(value) {
   const text = String(value || '');
-  return /\b(password|passcode|one[- ]time code|otp|api[_ -]?key|secret key|access token|bearer|private key|recovery phrase|seed phrase|credit card|cvv|bank account|pin code|medical condition|diagnosis|diagnosed|medication|pregnan(?:t|cy)|religion|church|mosque|political party|political ideology|voting preference|sexual orientation|sex life|criminal record|arrested|salary|income|debt|credit score|home address|date of birth|passport number|national id)\b/i.test(text) ||
+  return /\b(password|passcode|one[- ]time code|otp|api[_ -]?key|secret key|access token|bearer|private key|recovery phrase|seed phrase|credit card|cvv|bank account|pin code|medical condition|diagnosis|diagnosed|medication|pregnan(?:t|cy)|health|disease|doctor|hospital|therapy|religion|church|mosque|political party|political ideology|voting preference|sexual orientation|sex life|criminal record|arrested|salary|income|debt|credit score|home address|my location|i live in|i am from|date of birth|years old|passport number|national id)\b/i.test(text) ||
     /\b(?:sk-[A-Za-z0-9_-]{16,}|gsk_[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,})\b/.test(text);
 }
 
