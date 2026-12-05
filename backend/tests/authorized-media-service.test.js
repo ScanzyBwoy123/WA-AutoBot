@@ -14,6 +14,8 @@ test('matches requested audio against title and artist, rejecting similar-title 
   assert.equal(matchesRequestedAudio('Alan Walker Faded', 'Faded', 'Alan Walker'), true);
   assert.equal(matchesRequestedAudio('Faded Alan Walker', "'Tis a Faded Picture", 'Florrie Forde'), false);
   assert.equal(matchesRequestedAudio('Faded Alan Walker', 'Faded', 'Florrie Forde'), false);
+  assert.equal(matchesRequestedAudio('Faded', "'Tis a Faded Picture", 'Florrie Forde'), false);
+  assert.equal(matchesRequestedAudio('Faded', 'Faded', 'Alan Walker'), true);
 });
 
 test('accepts MP3 audio as a WhatsApp-playable format', () => {
