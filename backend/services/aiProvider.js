@@ -165,7 +165,7 @@ async function translateText({ targetLanguage, text, requester }) {
   });
 }
 
-async function askQuestion({ question, requester }) {
+async function askQuestion({ question, requester, conversationId = requester }) {
   if (!question || typeof question !== 'string') {
     throw new Error('Enter a question for the AI assistant.');
   }
@@ -173,26 +173,42 @@ async function askQuestion({ question, requester }) {
     throw new Error('Your question is too long. The limit is 3,500 characters.');
   }
 
-  return requestCompletion({
+  const memory = require('./askConversationMemory');
+  const history = memory.getHistory(conversationId);
+  const answer = await requestCompletion({
     requester,
     maxTokens: 1100,
     emptyMessage: 'AI provider returned no answer. Try asking in a different way.',
     messages: [
       {
         role: 'system',
-        content: 'You are a helpful, accurate and concise assistant. Answer the user\'s question clearly. Explain unfamiliar concepts in simple language when useful. If a question is ambiguous, state the uncertainty instead of inventing facts. Do not claim to have performed actions you cannot perform.'
+        content: 'You are a helpful, accurate and concise assistant. Answer the user\'s question clearly. Explain unfamiliar concepts in simple language when useful. Use the recent conversation only when it is relevant to the current question. If a follow-up is ambiguous, use the recent context when reasonably clear; otherwise ask a brief clarifying question. If a question is ambiguous, state the uncertainty instead of inventing facts. Do not claim to have performed actions you cannot perform.'
       },
+      ...history,
       {
         role: 'user',
         content: question
       }
     ]
   });
+
+  memory.saveExchange(conversationId, question, answer);
+  return answer;
+}
+
+function clearAskHistory(conversationId) {
+  return require('./askConversationMemory').clearHistory(conversationId);
+}
+
+function getAskConversationId(context) {
+  return require('./askConversationMemory').getConversationId(context);
 }
 
 module.exports = {
   translateText,
   askQuestion,
+  clearAskHistory,
+  getAskConversationId,
   getCompletionUrl,
   extractText
 };
