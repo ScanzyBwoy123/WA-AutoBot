@@ -25,7 +25,7 @@ module.exports = {
       const result = await authorizedMediaService.deliverMedia(context, query, 'audio');
       if (!result) {
         return '🎵 I could not find a playable audio file for "' + query +
-          '" in the currently connected media sources. Try the artist name, an alternate title, or a different search phrase.';
+          '" in the connected open-licence media catalogues. Commercial releases may not be available for direct attachment. Try an openly licensed recording, an alternate title, or a different search phrase.';
       }
 
       return '🎵 *AUDIO SENT*\n\n' + result.title +
