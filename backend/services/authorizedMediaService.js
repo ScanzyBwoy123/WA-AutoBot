@@ -47,15 +47,19 @@ function audioSearchTokens(value) {
     .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/).filter(Boolean);
 }
 
-function matchesRequestedAudio(query, title, creator) {
+function matchesRequestedMedia(query, title, creator, options = {}) {
   const requested = audioSearchTokens(query);
   const titleTokens = audioSearchTokens(title);
   if (!requested.length) return false;
-  // A one-word title is ambiguous: accept it only when the catalogue title
-  // itself is that exact one-word title, not a longer title containing it.
-  if (requested.length === 1 && (titleTokens.length !== 1 || titleTokens[0] !== requested[0])) return false;
+  // Audio's one-word searches must be exact to avoid ambiguous song matches.
+  if (options.exactSingleTitle && requested.length === 1 &&
+      (titleTokens.length !== 1 || titleTokens[0] !== requested[0])) return false;
   const available = new Set([...titleTokens, ...audioSearchTokens(creator)]);
   return requested.every(token => available.has(token));
+}
+
+function matchesRequestedAudio(query, title, creator) {
+  return matchesRequestedMedia(query, title, creator, { exactSingleTitle: true });
 }
 
 async function fetchJson(url, timeoutMs = SEARCH_TIMEOUT_MS) {
@@ -218,10 +222,14 @@ async function findArchiveMedia(query, kind) {
         'https://archive.org/metadata/' + encodeURIComponent(identifier)
       );
       const metadata = metadataResponse?.metadata || {};
-      const title = String(metadata.title || doc.title || query).trim();
+      const title = String(metadata.title || doc.title || '').trim();
+      if (!title) continue;
       const creator = String(metadata.creator || doc.creator || 'Unknown creator').trim();
-      if (kind === 'audio' && !matchesRequestedAudio(query, title, creator)) {
-        console.info('[AuthorizedMedia] Skipping unrelated audio result:', title, creator);
+      const matches = kind === 'audio'
+        ? matchesRequestedAudio(query, title, creator)
+        : matchesRequestedMedia(query, title, creator);
+      if (!matches) {
+        console.info('[AuthorizedMedia] Skipping unrelated ' + kind + ' result:', title, creator);
         continue;
       }
       const licenseUrl = String(metadata.licenseurl || doc.licenseurl || '').trim();
@@ -313,8 +321,11 @@ async function findCommonsMedia(query, kind) {
     const metadata = image.extmetadata || {};
     const creator = cleanMetadata(metadata.Artist?.value || metadata.Credit?.value) || 'Unknown creator';
     const title = filename.replace(/\.[^.]+$/, '');
-    if (kind === 'audio' && !matchesRequestedAudio(query, title, creator)) {
-      console.info('[AuthorizedMedia] Skipping unrelated audio result:', title, creator);
+    const matches = kind === 'audio'
+      ? matchesRequestedAudio(query, title, creator)
+      : matchesRequestedMedia(query, title, creator);
+    if (!matches) {
+      console.info('[AuthorizedMedia] Skipping unrelated ' + kind + ' result:', title, creator);
       continue;
     }
     const licenseUrl = cleanMetadata(metadata.LicenseUrl?.value);
@@ -465,6 +476,40 @@ async function findJamendoAudio(query) {
   return null;
 }
 
+async function searchAppleMusicTrack(query) {
+  const term = safeQuery(query);
+  if (!term) return null;
+
+  const params = new URLSearchParams({
+    term,
+    entity: 'song',
+    media: 'music',
+    limit: '25'
+  });
+  const result = await fetchJson('https://itunes.apple.com/search?' + params.toString());
+  const tracks = Array.isArray(result?.results) ? result.results : [];
+
+  for (const track of tracks) {
+    const title = cleanMetadata(track?.trackName);
+    const creator = cleanMetadata(track?.artistName);
+    const officialUrl = String(track?.trackViewUrl || '').trim();
+    if (!title || !creator || !officialUrl) continue;
+    if (!matchesRequestedAudio(query, title, creator)) continue;
+
+    return {
+      title,
+      creator,
+      source: 'Apple Music',
+      sourceUrl: officialUrl,
+      officialUrl,
+      album: cleanMetadata(track?.collectionName),
+      linkOnly: true
+    };
+  }
+
+  return null;
+}
+
 async function findMedia(query, kind) {
   if (!['audio', 'video'].includes(kind)) {
     throw new Error('Media type must be audio or video.');
@@ -477,7 +522,8 @@ async function findMedia(query, kind) {
         { name: 'Openverse', search: () => findOpenverseAudio(query) },
         ...(String(process.env.JAMENDO_CLIENT_ID || '').trim()
           ? [{ name: 'Jamendo', search: () => findJamendoAudio(query) }]
-          : [])
+          : []),
+        { name: 'Apple Music catalogue', search: () => searchAppleMusicTrack(query) }
       ]
     : [
         { name: 'Internet Archive', search: () => findArchiveMedia(query, kind) },
@@ -522,6 +568,25 @@ async function deliverMedia(context, query, kind) {
 
   const media = await findMedia(query, kind);
   if (!media) return null;
+
+  if (media.linkOnly) {
+    const albumLine = media.album ? '\nAlbum: ' + media.album : '';
+    const message = '🎵 ' + media.title + ' — ' + media.creator +
+      albumLine + '\nOfficial listening link: ' + media.officialUrl +
+      '\nThis catalogue result is available through the official music service; a downloadable full audio file was not available from the connected licensed sources.';
+    const acknowledgement = await client.sendMessage(destination, { text: message });
+    if (!acknowledgement?.key?.id) {
+      throw new Error('WhatsApp did not acknowledge the official song link message.');
+    }
+    return {
+      title: media.title,
+      creator: media.creator,
+      source: media.source,
+      sourceUrl: media.sourceUrl,
+      officialUrl: media.officialUrl,
+      deliveryType: 'official_link'
+    };
+  }
 
   const attribution = media.creator === 'Unknown creator'
     ? media.title
@@ -570,6 +635,7 @@ module.exports = {
   deliverMedia,
   isPermissiveLicense,
   matchesRequestedAudio,
+  matchesRequestedMedia,
   getWhatsAppAudioMimeType,
   assertWhatsAppAccepted
 };

@@ -24,8 +24,15 @@ module.exports = {
     try {
       const result = await authorizedMediaService.deliverMedia(context, query, 'audio');
       if (!result) {
-        return '🎵 I could not find a playable audio file for "' + query +
-          '" in the connected open-licence media catalogues. Commercial releases may not be available for direct attachment. Try an openly licensed recording, an alternate title, or a different search phrase.';
+        return '🎵 I could not find a matching song in the connected catalogues. Check the spelling or include the artist name, then try again.';
+      }
+
+      if (result.deliveryType === 'official_link') {
+        return '🎵 *SONG FOUND*\n\n' + result.title +
+          '\nArtist: ' + result.creator +
+          '\nCatalogue: ' + result.source +
+          '\nOfficial listening link: ' + result.officialUrl +
+          '\n\nA downloadable full audio file was not available from the licensed download sources, so I sent the official listening link instead.';
       }
 
       return '🎵 *AUDIO SENT*\n\n' + result.title +
