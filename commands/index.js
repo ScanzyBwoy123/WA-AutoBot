@@ -1274,7 +1274,7 @@ async function canRevealPairingCode(context, requesterPhone) {
     return false;
   }
   try {
-    return await service.isOwnerSelfChat(phone, message) === true;
+    return await service.isOwnerSelfChat(requesterPhone, message) === true;
   } catch (error) {
     console.warn('[Pair] Could not verify owner self-chat:', error?.message || error);
     return false;
