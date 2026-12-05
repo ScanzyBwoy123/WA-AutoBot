@@ -1,6 +1,7 @@
 'use strict';
 
-const aiProvider = require('../backend/services/aiProvider');
+const aiProviderPath = '../backend/services/aiProvider';
+let aiProvider = require(aiProviderPath);
 
 module.exports = {
   name: 'ask',
@@ -28,6 +29,17 @@ module.exports = {
       'unknown';
 
     try {
+      // .reload refreshes command files but may leave backend services cached.
+      if (typeof aiProvider.askQuestion !== 'function') {
+        const providerPath = require.resolve(aiProviderPath);
+        delete require.cache[providerPath];
+        aiProvider = require(providerPath);
+      }
+
+      if (typeof aiProvider.askQuestion !== 'function') {
+        throw new Error('AI provider is loaded without the askQuestion function.');
+      }
+
       const answer = await aiProvider.askQuestion({
         question,
         requester
