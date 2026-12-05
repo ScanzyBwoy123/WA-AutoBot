@@ -70,7 +70,7 @@ test('supports opt-out and clears queued messages', () => {
   const directory = temporaryDirectory();
   try {
     const store = memory.createMemoryStore(directory);
-    store.enqueue('account|person', 'I like JavaScript.');
+    for (let index = 0; index < 5; index += 1) store.enqueue('account|person', 'Message ' + index);
     store.setEnabled('account|person', false);
     assert.equal(store.isEnabled('account|person'), false);
     assert.equal(store.takeBatch('account|person').length, 0);
