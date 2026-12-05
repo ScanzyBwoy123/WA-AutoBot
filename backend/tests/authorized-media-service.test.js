@@ -4,7 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   getWhatsAppAudioMimeType,
-  assertWhatsAppAccepted
+  assertWhatsAppAccepted,
+  findMedia
 } = require('../services/authorizedMediaService');
 
 test('accepts MP3 audio as a WhatsApp-playable format', () => {
@@ -44,5 +45,62 @@ test('requires a WhatsApp message acknowledgement for media delivery', () => {
   assert.throws(
     () => assertWhatsAppAccepted({}, 'video'),
     /did not return a message acknowledgement/
+  );
+});
+
+test('searches Openverse for licensed MP3 files and downloads provider-hosted media', async t => {
+  const calls = [];
+  const originalFetch = global.fetch;
+  t.after(() => { global.fetch = originalFetch; });
+  global.fetch = async url => {
+    const address = String(url);
+    calls.push(address);
+    if (address.includes('archive.org/advancedsearch.php')) {
+      return new Response(JSON.stringify({ response: { docs: [] } }), { status: 200 });
+    }
+    if (address.includes('commons.wikimedia.org/w/api.php')) {
+      return new Response(JSON.stringify({ query: { pages: {} } }), { status: 200 });
+    }
+    if (address.includes('api.openverse.org/v1/audio/')) {
+      return new Response(JSON.stringify({
+        results: [{
+          title: 'Openly Licensed Test Track',
+          creator: 'Test Artist',
+          url: 'https://upload.wikimedia.org/example/test-track.mp3',
+          filetype: 'mp3',
+          filesize: 4,
+          license: 'by',
+          license_url: 'https://creativecommons.org/licenses/by/4.0/',
+          foreign_landing_url: 'https://commons.wikimedia.org/wiki/File:Test_track.mp3'
+        }]
+      }), { status: 200 });
+    }
+    if (address.includes('upload.wikimedia.org/')) {
+      return new Response(Buffer.from('valid-mp3-payload'), { status: 200 });
+    }
+    throw new Error('Unexpected media request: ' + address);
+  };
+
+  const media = await findMedia('test track', 'audio');
+  assert.equal(media.title, 'Openly Licensed Test Track');
+  assert.equal(media.mimetype, 'audio/mpeg');
+  assert.equal(media.source, 'Openverse');
+  const openverseRequest = calls.find(url => url.includes('api.openverse.org/v1/audio/'));
+  assert.ok(openverseRequest.includes('extension=mp3'));
+  assert.ok(calls.some(url => url.includes('upload.wikimedia.org/')));
+});
+
+test('reports when every enabled media provider is unavailable', async t => {
+  const originalFetch = global.fetch;
+  t.after(() => { global.fetch = originalFetch; });
+  delete process.env.JAMENDO_CLIENT_ID;
+  global.fetch = async () => new Response('provider unavailable', { status: 503 });
+
+  await assert.rejects(
+    findMedia('network diagnostic test', 'audio'),
+    error => error.code === 'MEDIA_SOURCES_UNAVAILABLE' &&
+      /Internet Archive/.test(error.message) &&
+      /Wikimedia Commons/.test(error.message) &&
+      /Openverse/.test(error.message)
   );
 });
