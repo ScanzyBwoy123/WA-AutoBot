@@ -8,7 +8,7 @@ function normalizeJid(value) {
 }
 
 function parseClock(text) {
-  const match = String(text || '').match(/\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)\b/i);
+  const match = String(text || '').match(/\b(\d{1,2})(?::(\d{2}))?\s*(a\.?m\.?|p\.?m\.?)(?=\s|$|[,.;])/i);
   if (!match) return null;
   let hour = Number(match[1]);
   const minute = Number(match[2] || 0);
@@ -48,7 +48,7 @@ function parseTaskRequest(text, now = Date.now()) {
   const cleaned = input
     .replace(/\b20\d{2}-\d{2}-\d{2}\b/, '')
     .replace(/\b(today|tomorrow)\b/i, '')
-    .replace(/\b(at\s*)?\d{1,2}(?::\d{2})?\s*(a\.?m\.?|p\.?m\.?)\b/i, '')
+    .replace(/\b(at\s*)?\d{1,2}(?::\d{2})?\s*(a\.?m\.?|p\.?m\.?)(?=\s|$|[,.;])/i, '')
     .replace(/^\s*(please\s+)?(remind\s+me\s+)?(to\s+)?/i, '')
     .replace(/^\s*(to\s+)?/i, '')
     .replace(/^\s*(about\s+)?/i, '')
