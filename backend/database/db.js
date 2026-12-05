@@ -18,6 +18,8 @@ class Database {
       uptimeSeconds: 0,
       messagesProcessed: 0,
       commandsExecuted: 0,
+      commandsSucceeded: 0,
+      commandsFailed: 0,
       mediaSaved: 0,
       latency: '0ms'
     };
@@ -103,9 +105,25 @@ class Database {
     }
   }
 
+  incrementMessages(count = 1) {
+    const amount = Math.max(0, Math.floor(Number(count) || 0));
+    this.stats.messagesProcessed += amount;
+    return this.stats.messagesProcessed;
+  }
+
   incrementCommands() {
     this.stats.commandsExecuted += 1;
-    this.stats.messagesProcessed += 1;
+    return this.stats.commandsExecuted;
+  }
+
+  incrementCommandSuccess() {
+    this.stats.commandsSucceeded += 1;
+    return this.stats.commandsSucceeded;
+  }
+
+  incrementCommandFailure() {
+    this.stats.commandsFailed += 1;
+    return this.stats.commandsFailed;
   }
 
   incrementMedia() {
