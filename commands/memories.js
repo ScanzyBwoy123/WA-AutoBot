@@ -48,8 +48,8 @@ module.exports = {
 
     const chatId = String(context.message?.chatId || context.message?.from || '');
     if (/@g\.us$/i.test(chatId)) {
-      const sender = context.message?.key?.participant ||
-        context.message?.key?.participantPn ||
+      const sender = context.message?.key?.participantPn ||
+        context.message?.key?.participant ||
         context.message?.key?.participantAlt ||
         (context.message?.author && context.message.author !== chatId ? context.message.author : '');
       if (!sender || typeof context.client?.sendMessage !== 'function') {
