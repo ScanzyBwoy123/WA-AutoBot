@@ -202,13 +202,14 @@ function createMemoryStore(dataDirectory) {
 
 function isSensitiveText(value) {
   const text = String(value || '');
-  return /\b(password|passcode|one[- ]time code|otp|api[_ -]?key|secret key|access token|bearer|private key|recovery phrase|seed phrase|credit card|cvv|bank account|pin code|medical condition|diagnosis|diagnosed|medication|pregnan(?:t|cy)|health|disease|doctor|hospital|therapy|religion|church|mosque|political party|political ideology|voting preference|sexual orientation|sex life|criminal record|arrested|salary|income|debt|credit score|home address|my location|i live in|i am from|date of birth|years old|passport number|national id)\b/i.test(text) ||
+  return /\b(password|passcode|one[- ]time code|otp|api[_ -]?key|secret key|access token|bearer|private key|recovery phrase|seed phrase|credit card|cvv|bank account|pin code|medical condition|diagnosis|diagnosed|medication|pregnan(?:t|cy)|religion|church|mosque|political party|political ideology|voting preference|sexual orientation|sex life|criminal record|arrested|salary|income|debt|credit score|home address|my location|i live in|i am from|date of birth|years old|my age|(?:i am|i'm|im)\s+\d{1,3}|passport number|national id)\b/i.test(text) ||
     /\b(?:sk-[A-Za-z0-9_-]{16,}|gsk_[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,})\b/.test(text);
 }
 
 const store = createMemoryStore();
 
 async function captureIncomingMessage({ phone, message } = {}) {
+  if (String(process.env.AI_ENABLED || '').toLowerCase() !== 'true') return false;
   if (!message || message.fromMe || message.isStatus) return false;
   const body = String(message.body || '').trim();
   if (!body || body.startsWith('.') || body.length > 1800 || isSensitiveText(body)) return false;
