@@ -81,6 +81,7 @@ class MultiAccountService {
         );
         return;
       }
+      let migrated = false;
       for (const account of data) {
         if (!account || !account.phone) {
           continue;
