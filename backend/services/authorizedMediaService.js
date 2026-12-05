@@ -440,7 +440,9 @@ async function findMedia(query, kind) {
         { name: 'Internet Archive', search: () => findArchiveMedia(query, kind) },
         { name: 'Wikimedia Commons', search: () => findCommonsMedia(query, kind) },
         { name: 'Openverse', search: () => findOpenverseAudio(query) },
-        { name: 'Jamendo', search: () => findJamendoAudio(query) }
+        ...(String(process.env.JAMENDO_CLIENT_ID || '').trim()
+          ? [{ name: 'Jamendo', search: () => findJamendoAudio(query) }]
+          : [])
       ]
     : [
         { name: 'Internet Archive', search: () => findArchiveMedia(query, kind) },
