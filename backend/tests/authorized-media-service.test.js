@@ -100,6 +100,88 @@ test('searches Openverse for licensed MP3 files and downloads provider-hosted me
   assert.ok(calls.some(url => url.includes('upload.wikimedia.org/')));
 });
 
+test('falls back to an exact Apple Music catalogue match when no licensed download is found', async t => {
+  const originalFetch = global.fetch;
+  t.after(() => { global.fetch = originalFetch; });
+  global.fetch = async url => {
+    const address = String(url);
+    if (address.includes('archive.org/advancedsearch.php')) {
+      return new Response(JSON.stringify({ response: { docs: [] } }), { status: 200 });
+    }
+    if (address.includes('commons.wikimedia.org/w/api.php')) {
+      return new Response(JSON.stringify({ query: { pages: {} } }), { status: 200 });
+    }
+    if (address.includes('api.openverse.org/v1/audio/')) {
+      return new Response(JSON.stringify({ results: [] }), { status: 200 });
+    }
+    if (address.includes('itunes.apple.com/search')) {
+      return new Response(JSON.stringify({ results: [
+        {
+          trackName: 'Faded',
+          artistName: 'Alan Walker',
+          collectionName: 'Different World',
+          trackViewUrl: 'https://music.apple.com/us/album/faded/123456'
+        },
+        {
+          trackName: 'Tis a Faded Picture',
+          artistName: 'Florrie Forde',
+          trackViewUrl: 'https://music.apple.com/us/album/unrelated/987654'
+        }
+      ] }), { status: 200 });
+    }
+    throw new Error('Unexpected media request: ' + address);
+  };
+
+  const media = await findMedia('Faded Alan Walker', 'audio');
+  assert.equal(media.title, 'Faded');
+  assert.equal(media.creator, 'Alan Walker');
+  assert.equal(media.source, 'Apple Music');
+  assert.equal(media.linkOnly, true);
+  assert.equal(media.officialUrl, 'https://music.apple.com/us/album/faded/123456');
+});
+
+test('sends the official catalogue link when a commercial track has no authorized download', async t => {
+  const originalFetch = global.fetch;
+  t.after(() => { global.fetch = originalFetch; });
+  global.fetch = async url => {
+    const address = String(url);
+    if (address.includes('archive.org/advancedsearch.php')) {
+      return new Response(JSON.stringify({ response: { docs: [] } }), { status: 200 });
+    }
+    if (address.includes('commons.wikimedia.org/w/api.php')) {
+      return new Response(JSON.stringify({ query: { pages: {} } }), { status: 200 });
+    }
+    if (address.includes('api.openverse.org/v1/audio/')) {
+      return new Response(JSON.stringify({ results: [] }), { status: 200 });
+    }
+    if (address.includes('itunes.apple.com/search')) {
+      return new Response(JSON.stringify({ results: [{
+        trackName: 'Faded',
+        artistName: 'Alan Walker',
+        trackViewUrl: 'https://music.apple.com/us/album/faded/123456'
+      }] }), { status: 200 });
+    }
+    throw new Error('Unexpected media request: ' + address);
+  };
+
+  const sent = [];
+  const result = await require('../services/authorizedMediaService').deliverMedia({
+    chatId: 'chat@example.com',
+    client: {
+      async sendMessage(destination, payload) {
+        sent.push({ destination, payload });
+        return { key: { id: 'message-apple-link' } };
+      }
+    }
+  }, 'Faded Alan Walker', 'audio');
+
+  assert.equal(result.deliveryType, 'official_link');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].destination, 'chat@example.com');
+  assert.match(sent[0].payload.text, /music.apple.com/);
+  assert.match(sent[0].payload.text, /downloadable full audio file was not available/);
+});
+
 test('reports when every enabled media provider is unavailable', async t => {
   const originalFetch = global.fetch;
   const originalJamendoClientId = process.env.JAMENDO_CLIENT_ID;
@@ -116,6 +198,6 @@ test('reports when every enabled media provider is unavailable', async t => {
     error => error.code === 'MEDIA_SOURCES_UNAVAILABLE' &&
       /Internet Archive/.test(error.message) &&
       /Wikimedia Commons/.test(error.message) &&
-      /Openverse/.test(error.message)
+      /Openverse/.test(error.message) &&\n      /Apple Music catalogue/.test(error.message)
   );
 });
