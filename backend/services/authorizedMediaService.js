@@ -477,9 +477,13 @@ async function deliverMedia(context, query, kind) {
   console.log('[AuthorizedMedia] WhatsApp accepted ' + kind + ' attachment:', messageId);
 
   if (kind === 'audio') {
-    await client.sendMessage(destination, {
-      text: '🎵 ' + attribution + licenceText + sourceText
-    });
+    try {
+      await client.sendMessage(destination, {
+        text: '🎵 ' + attribution + licenceText + sourceText
+      });
+    } catch (error) {
+      console.warn('[AuthorizedMedia] Audio was accepted, but attribution text could not be sent:', error?.message || error);
+    }
   }
 
   return {
