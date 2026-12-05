@@ -106,7 +106,10 @@ test('deduplicates memories and limits each participant to forty', () => {
       category: 'communication',
       fact: 'I prefer response style number ' + index + '.'
     })));
-    store.add(owner, [{ category: 'interest', fact: 'I enjoy another subject.' }]);
+    store.add(owner, Array.from({ length: 7 }, (_, index) => ({
+      category: 'interest',
+      fact: 'I enjoy another subject number ' + index + '.'
+    })));
     assert.equal(store.list(owner).length, 40);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
