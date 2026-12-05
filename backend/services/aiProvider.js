@@ -1,0 +1,162 @@
+'use strict';
+
+const REQUEST_WINDOW_MS = 60 * 1000;
+const MAX_REQUESTS_PER_WINDOW = 4;
+const MAX_TEXT_LENGTH = 3500;
+const requestHistory = new Map();
+
+function getConfig() {
+  return {
+    enabled: String(process.env.AI_ENABLED || '').toLowerCase() === 'true',
+    baseUrl: String(process.env.AI_API_BASE_URL || '').trim(),
+    apiKey: String(process.env.AI_API_KEY || '').trim(),
+    model: String(process.env.AI_MODEL || '').trim()
+  };
+}
+
+function getCompletionUrl(baseUrl) {
+  let url;
+  try {
+    url = new URL(baseUrl);
+  } catch (_) {
+    throw new Error('AI provider URL is invalid. Check AI_API_BASE_URL.');
+  }
+
+  const isLocal = ['localhost', '127.0.0.1', '::1'].includes(url.hostname);
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && isLocal)) {
+    throw new Error('AI provider URL must use HTTPS.');
+  }
+
+  if (url.search || url.hash) {
+    throw new Error('AI_API_BASE_URL must not contain query parameters or a fragment.');
+  }
+
+  if (!url.pathname.replace(/\/$/, '').endsWith('/chat/completions')) {
+    url.pathname = url.pathname.replace(/\/$/, '') + '/chat/completions';
+  }
+
+  return url.toString();
+}
+
+function takeRateLimitSlot(requester) {
+  const key = String(requester || 'unknown');
+  const now = Date.now();
+  const recent = (requestHistory.get(key) || [])
+    .filter(timestamp => now - timestamp < REQUEST_WINDOW_MS);
+
+  if (recent.length >= MAX_REQUESTS_PER_WINDOW) {
+    requestHistory.set(key, recent);
+    return false;
+  }
+
+  recent.push(now);
+  requestHistory.set(key, recent);
+
+  if (requestHistory.size > 500) {
+    const oldestKey = requestHistory.keys().next().value;
+    requestHistory.delete(oldestKey);
+  }
+
+  return true;
+}
+
+function extractText(payload) {
+  const content = payload?.choices?.[0]?.message?.content;
+  if (typeof content === 'string') return content.trim();
+
+  if (Array.isArray(content)) {
+    return content
+      .filter(part => part && typeof part.text === 'string')
+      .map(part => part.text)
+      .join('\n')
+      .trim();
+  }
+
+  return '';
+}
+
+async function translateText({ targetLanguage, text, requester }) {
+  const config = getConfig();
+
+  if (!config.enabled) {
+    throw new Error('AI features are not enabled yet. The owner must configure a verified free AI provider first.');
+  }
+  if (!config.baseUrl || !config.model) {
+    throw new Error('AI provider is not configured. Set AI_API_BASE_URL and AI_MODEL in the hosting environment.');
+  }
+  if (!targetLanguage || !text) {
+    throw new Error('Provide a target language and text to translate.');
+  }
+  if (text.length > MAX_TEXT_LENGTH) {
+    throw new Error('Text is too long. The limit is 3,500 characters per translation.');
+  }
+  if (!takeRateLimitSlot(requester)) {
+    throw new Error('Rate limit reached. Try again in one minute.');
+  }
+
+  const endpoint = getCompletionUrl(config.baseUrl);
+  const headers = { 'Content-Type': 'application/json' };
+  if (config.apiKey) headers.Authorization = `Bearer ${config.apiKey}`;
+
+  let response;
+  try {
+    response = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      signal: AbortSignal.timeout(20000),
+      body: JSON.stringify({
+        model: config.model,
+        messages: [
+          {
+            role: 'system',
+            content: 'You are a precise translation engine. Translate the user text into the requested target language. Preserve meaning, tone, names, numbers, formatting, and line breaks. Do not explain the translation or add commentary. If the text is already in the target language, return it unchanged.'
+          },
+          {
+            role: 'user',
+            content: `Target language: ${targetLanguage}\n\nText to translate:\n${text}`
+          }
+        ],
+        temperature: 0.2,
+        max_tokens: 900
+      })
+    });
+  } catch (error) {
+    if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
+      throw new Error('AI provider timed out. Try again later.');
+    }
+    throw new Error('Could not reach the AI provider. Check its endpoint and availability.');
+  }
+
+  if (response.status === 401 || response.status === 403) {
+    throw new Error('AI provider rejected its credentials. Check AI_API_KEY.');
+  }
+  if (response.status === 402) {
+    throw new Error('AI provider requires payment. The request was stopped; no payment was made by WA-AutoBot.');
+  }
+  if (response.status === 429) {
+    throw new Error('AI provider rate limit reached. Try again later.');
+  }
+  if (!response.ok) {
+    throw new Error(`AI provider returned an error (HTTP ${response.status}).`);
+  }
+
+  let payload;
+  try {
+    payload = await response.json();
+  } catch (_) {
+    throw new Error('AI provider returned an invalid response.');
+  }
+
+  const translation = extractText(payload);
+  if (!translation) {
+    throw new Error('AI provider returned no translation. Try another model.');
+  }
+
+  return translation;
+}
+
+module.exports = {
+  translateText,
+  getCompletionUrl,
+  extractText
+};
