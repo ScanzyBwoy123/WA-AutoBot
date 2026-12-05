@@ -176,7 +176,7 @@ test('extracts eligible long-term memories through the configured AI provider', 
     assert.deepEqual(facts, [
       { category: 'interest', fact: 'I enjoy robotics.' }
     ]);
-    assert.match(requestBody.messages[0].content, /Never save facts about a person's age/);
+    assert.match(requestBody.messages[0].content, /Never save facts about age/);
   } finally {
     global.fetch = originalFetch;
     for (const key of envKeys) {
