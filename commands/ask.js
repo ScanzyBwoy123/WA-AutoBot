@@ -22,11 +22,8 @@ module.exports = {
       );
     }
 
-    const requester =
-      context?.chatId ||
-      context?.from ||
-      context?.phone ||
-      'unknown';
+    const conversationId = aiProvider.getAskConversationId(context);
+    const requester = conversationId;
 
     try {
       // .reload refreshes command files but may leave backend services cached.
@@ -42,7 +39,8 @@ module.exports = {
 
       const answer = await aiProvider.askQuestion({
         question,
-        requester
+        requester,
+        conversationId
       });
 
       return `🧠 *AI ASSISTANT*\n\n${answer}`;
