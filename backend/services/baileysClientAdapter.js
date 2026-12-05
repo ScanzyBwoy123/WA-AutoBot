@@ -53,6 +53,9 @@ class BaileysClientAdapter extends EventEmitter {
     this.logger = pino({ level: 'silent' });
     this.info = { wid: null };
     this.statusMessages = [];
+    // IDs sent by this bot are remembered so append events cannot be mistaken
+    // for fresh owner-authored self-chat prompts.
+    this.botGeneratedMessageIds = new Set();
   }
 
   setInfo(user) {
@@ -126,7 +129,7 @@ class BaileysClientAdapter extends EventEmitter {
       rawData: raw.message
     };
 
-    wrapped.reply = async text => this.socket.sendMessage(
+    wrapped.reply = async text => this.sendMessage(
       remoteJid,
       { text: String(text ?? '') },
       { quoted: raw }
@@ -203,6 +206,25 @@ class BaileysClientAdapter extends EventEmitter {
     return wrapped;
   }
 
+  isBotGeneratedMessage(raw) {
+    const id = raw?.key?.id;
+    const jid = raw?.key?.remoteJid;
+    return Boolean(id && jid && this.botGeneratedMessageIds.has(`${jid}:${id}`));
+  }
+
+  rememberBotGeneratedMessage(jid, result) {
+    const id = result?.key?.id;
+    if (!id || !jid) return;
+    const key = `${jid}:${id}`;
+    this.botGeneratedMessageIds.add(key);
+    // Bound memory use for long-running bot processes.
+    while (this.botGeneratedMessageIds.size > 2000) {
+      const oldest = this.botGeneratedMessageIds.values().next().value;
+      if (!oldest) break;
+      this.botGeneratedMessageIds.delete(oldest);
+    }
+  }
+
   async sendMessage(jid, content, options = {}) {
     const destination = String(jid || '');
     if (!destination) throw new Error('WhatsApp destination JID is required.');
@@ -231,7 +253,13 @@ class BaileysClientAdapter extends EventEmitter {
       payload = { text: String(content ?? '') };
     }
 
-    return this.socket.sendMessage(destination, payload, options.quoted ? { quoted: options.quoted } : undefined);
+    const result = await this.socket.sendMessage(
+      destination,
+      payload,
+      options.quoted ? { quoted: options.quoted } : undefined
+    );
+    this.rememberBotGeneratedMessage(destination, result);
+    return result;
   }
 
   async readMessages(keys) {
