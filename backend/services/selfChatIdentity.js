@@ -27,6 +27,13 @@ async function isOwnerSelfChat({ ownerJid, message, lidMapping } = {}) {
   const owner = normalizeJid(ownerJid);
   if (!owner || !isPrivateJid(owner)) return false;
 
+  // Reject non-private primary chat identifiers before considering alternate
+  // PN/LID identifiers. A group's remoteJidAlt can resemble the owner's PN.
+  const primaryChatIds = [message.chatId, message.key?.remoteJid]
+    .map(normalizeJid)
+    .filter(Boolean);
+  if (primaryChatIds.some(jid => !isPrivateJid(jid))) return false;
+
   const candidates = [
     message.chatId,
     message.from,
