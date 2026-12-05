@@ -13,6 +13,7 @@ async function execute(context = {}, args = []) {
     return '🎬 *VIDEO DOWNLOAD*\n\nUsage: *.video <video name>*\nExample: *.video nature documentary*';
   }
 
+  let mediaFailure = '';
   try {
     const delivered = await authorizedMediaService.deliverMedia(context, query, 'video');
     if (delivered) {
@@ -22,6 +23,7 @@ async function execute(context = {}, args = []) {
         '\nThe playable video was sent to this chat.';
     }
   } catch (error) {
+    mediaFailure = error?.message || 'The connected download sources could not be reached.';
     console.error('[Video] Media delivery failed:', error?.stack || error);
   }
 
@@ -42,10 +44,11 @@ async function execute(context = {}, args = []) {
         '🔗 ' + video.url;
     });
 
-    return '🎬 *VIDEO SEARCH RESULTS*\n\n' +
-      'I found these watch results for "' + query +
-      '", but no playable video file was available from the connected download sources.\n\n' +
-      lines.join('\n\n');
+    return '🎬 *VIDEO WATCH RESULTS — NOT DOWNLOADED*\n\n' +
+      'These are watch links only. No playable video attachment was found for "' + query +
+      '" in the connected licensed download sources.' +
+      (mediaFailure ? '\n\nDownload-source diagnostic: ' + mediaFailure : '') +
+      '\n\n' + lines.join('\n\n');
   } catch (error) {
     console.error('[Video] Video search failed:', error?.stack || error);
     return '🎬 No downloadable video file was found, and video search is temporarily unavailable.';
