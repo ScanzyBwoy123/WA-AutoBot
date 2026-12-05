@@ -298,8 +298,8 @@ class MultiAccountWhatsAppService {
   isOwnerSelfChat(phone, message) {
     const ownerJid = String(this.getOwnerJid(phone) || '').trim().toLowerCase();
     const chatJid = String(message?.chatId || message?.from || '').trim().toLowerCase()
-      .replace(/@c\\.us$/i, '@s.whatsapp.net');
-    const normalizedOwner = ownerJid.replace(/@c\\.us$/i, '@s.whatsapp.net');
+      .replace(/@c\.us$/i, '@s.whatsapp.net');
+    const normalizedOwner = ownerJid.replace(/@c\.us$/i, '@s.whatsapp.net');
     return Boolean(ownerJid && chatJid && chatJid === normalizedOwner);
   }
 
