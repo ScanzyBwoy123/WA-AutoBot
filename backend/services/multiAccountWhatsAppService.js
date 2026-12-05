@@ -8,6 +8,7 @@ const multiAccountService = require('./multiAccountService');
 const statusEngine = require('./statusEngine');
 const mediaEngine = require('./mediaEngine');
 const conversationalAI = require('./conversationalAI');
+const selfChatIdentity = require('./selfChatIdentity');
 const aiProvider = require('./aiProvider');
 const db = require('../database/db');
 
@@ -295,12 +296,14 @@ class MultiAccountWhatsAppService {
     return this.getClient(phone)?.info?.wid?._serialized || null;
   }
 
-  isOwnerSelfChat(phone, message) {
-    const ownerJid = String(this.getOwnerJid(phone) || '').trim().toLowerCase();
-    const chatJid = String(message?.chatId || message?.from || '').trim().toLowerCase()
-      .replace(/@c\.us$/i, '@s.whatsapp.net');
-    const normalizedOwner = ownerJid.replace(/@c\.us$/i, '@s.whatsapp.net');
-    return Boolean(ownerJid && chatJid && chatJid === normalizedOwner);
+  async isOwnerSelfChat(phone, message) {
+    const ownerJid = this.getOwnerJid(phone);
+    const socket = this.getSocket(phone);
+    return selfChatIdentity.isOwnerSelfChat({
+      ownerJid,
+      message,
+      lidMapping: socket?.signalRepository?.lidMapping
+    });
   }
 
   getStatusConfig(phone) {
@@ -349,7 +352,9 @@ class MultiAccountWhatsAppService {
     socket.ev.on('creds.update', saveCreds);
 
     socket.ev.on('messages.upsert', async event => {
-      if (event?.type !== 'notify') return;
+      // Baileys emits own-device messages in "append" as well as "notify".
+      // Only verified owner self-chat messages may pass through the append path.
+      if (event?.type !== 'notify' && event?.type !== 'append') return;
       for (const raw of event.messages || []) {
         if (this.isRevokeProtocolMessage(raw, baileys)) {
           const normalizedContent = typeof baileys?.normalizeMessageContent === 'function'
@@ -367,6 +372,9 @@ class MultiAccountWhatsAppService {
         }
         const message = client.wrapMessage(raw);
         if (!message) continue;
+        const ownerSelfChat = message.fromMe === true &&
+          await this.isOwnerSelfChat(phone, message);
+        if (event.type === 'append' && !ownerSelfChat) continue;
         if (!message.fromMe) db.incrementMessages();
 
         client.emit('message_create', message);
@@ -424,10 +432,7 @@ class MultiAccountWhatsAppService {
           if (accountStatus?.active === true) {
             await this.handleCommand(message, phone);
           }
-        } else if (
-          message.fromMe === true &&
-          this.isOwnerSelfChat(phone, message)
-        ) {
+        } else if (ownerSelfChat) {
           try {
             await conversationalAI.handleIncomingMessage({
               phone,
