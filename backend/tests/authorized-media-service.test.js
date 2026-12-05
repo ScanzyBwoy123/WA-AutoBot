@@ -6,6 +6,7 @@ const {
   getWhatsAppAudioMimeType,
   assertWhatsAppAccepted,
   matchesRequestedAudio,
+  matchesRequestedMedia,
   findMedia
 } = require('../services/authorizedMediaService');
 
@@ -201,4 +202,11 @@ test('reports when every enabled media provider is unavailable', async t => {
       /Openverse/.test(error.message) &&
       /Apple Music catalogue/.test(error.message)
   );
+});
+
+test('matches requested video terms across title and creator without accepting unrelated videos', () => {
+  assert.equal(matchesRequestedMedia('funny cats', 'Funny Cats Compilation', 'Wildlife Channel'), true);
+  assert.equal(matchesRequestedMedia('Faded Alan Walker', 'Faded', 'Alan Walker'), true);
+  assert.equal(matchesRequestedMedia('Faded Alan Walker', "'Tis a Faded Picture", 'Florrie Forde'), false);
+  assert.equal(matchesRequestedAudio('Faded', 'Faded Extended Mix', 'Alan Walker'), false);
 });
