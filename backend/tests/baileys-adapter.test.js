@@ -57,6 +57,34 @@ test('wraps a Baileys message and preserves reply and reaction behavior', async 
   });
 });
 
+test('forwards audio and video attachments to the Baileys socket unchanged', async () => {
+  const socket = createSocket();
+  const adapter = new BaileysClientAdapter(socket, {});
+  const audio = Buffer.from('audio-bytes');
+  const video = Buffer.from('video-bytes');
+
+  await adapter.sendMessage('233555000222@s.whatsapp.net', {
+    audio,
+    mimetype: 'audio/mpeg',
+    ptt: false
+  });
+  await adapter.sendMessage('233555000222@s.whatsapp.net', {
+    video,
+    mimetype: 'video/mp4',
+    caption: 'Test video'
+  });
+
+  assert.equal(socket.calls[0][0], 'sendMessage');
+  assert.equal(socket.calls[0][2].audio, audio);
+  assert.equal(socket.calls[0][2].mimetype, 'audio/mpeg');
+  assert.equal(socket.calls[0][2].ptt, false);
+
+  assert.equal(socket.calls[1][0], 'sendMessage');
+  assert.equal(socket.calls[1][2].video, video);
+  assert.equal(socket.calls[1][2].mimetype, 'video/mp4');
+  assert.equal(socket.calls[1][2].caption, 'Test video');
+});
+
 test('downloads ordinary media as the legacy base64 media shape', async () => {
   const socket = createSocket();
   const adapter = new BaileysClientAdapter(socket, {

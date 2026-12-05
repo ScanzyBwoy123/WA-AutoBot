@@ -86,10 +86,32 @@ function getMimeType(name, kind, fallback = '') {
     mp3: 'audio/mpeg',
     ogg: 'audio/ogg',
     oga: 'audio/ogg',
-    wav: 'audio/wav',
-    flac: 'audio/flac'
+    opus: 'audio/ogg'
   };
   return types[extension] || fallback || '';
+}
+
+// WhatsApp playback needs a supported codec. Ogg/Vorbis files must not be
+// mislabeled as Opus merely because both formats use the .ogg extension.
+function getWhatsAppAudioMimeType(buffer, filename, fallback = '') {
+  const extension = getFileExtension(filename);
+  if (extension === 'mp3' || String(fallback).toLowerCase() === 'audio/mpeg') {
+    return 'audio/mpeg';
+  }
+  if (['ogg', 'oga', 'opus'].includes(extension) ||
+      String(fallback).toLowerCase().startsWith('audio/ogg')) {
+    const header = Buffer.from(buffer || []).subarray(0, 65536);
+    if (header.includes(Buffer.from('OpusHead'))) return 'audio/ogg; codecs=opus';
+  }
+  return '';
+}
+
+function assertWhatsAppAccepted(result, kind) {
+  const messageId = result?.key?.id;
+  if (!messageId) {
+    throw new Error('WhatsApp did not return a message acknowledgement for the ' + kind + ' attachment.');
+  }
+  return messageId;
 }
 
 function findPlayableFile(files, kind) {
@@ -191,6 +213,11 @@ async function findArchiveMedia(query, kind) {
       const mediaUrl = 'https://archive.org/download/' +
         encodeURIComponent(identifier) + '/' + encodeURIComponent(file.name);
       const buffer = await downloadBuffer(mediaUrl, maxBytes);
+      const filename = String(file.name);
+      const mimetype = kind === 'audio'
+        ? getWhatsAppAudioMimeType(buffer, filename, file.mime)
+        : getMimeType(filename, kind, file.mime);
+      if (!mimetype) throw new Error('The audio codec is not supported for WhatsApp playback.');
       const title = String(metadata.title || doc.title || query).trim();
       const creator = String(metadata.creator || doc.creator || 'Unknown creator').trim();
 
@@ -201,8 +228,8 @@ async function findArchiveMedia(query, kind) {
         licenseUrl,
         source: 'Internet Archive',
         sourceUrl: 'https://archive.org/details/' + encodeURIComponent(identifier),
-        filename: String(file.name),
-        mimetype: getMimeType(file.name, kind, file.mime)
+        filename,
+        mimetype
       };
     } catch (error) {
       console.warn('[AuthorizedMedia] Internet Archive item skipped:', identifier, error?.message || error);
@@ -269,6 +296,10 @@ async function findCommonsMedia(query, kind) {
 
     try {
       const buffer = await downloadBuffer(image.url, maxBytes);
+      const playableMime = kind === 'audio'
+        ? getWhatsAppAudioMimeType(buffer, filename, mimetype)
+        : mimetype;
+      if (!playableMime) throw new Error('The audio codec is not supported for WhatsApp playback.');
       const creator = cleanMetadata(metadata.Artist?.value || metadata.Credit?.value) || 'Unknown creator';
 
       return {
@@ -279,7 +310,7 @@ async function findCommonsMedia(query, kind) {
         source: 'Wikimedia Commons',
         sourceUrl: 'https://commons.wikimedia.org/wiki/' + encodeURIComponent(item.title.replace(/ /g, '_')),
         filename,
-        mimetype
+        mimetype: playableMime
       };
     } catch (error) {
       console.warn('[AuthorizedMedia] Wikimedia Commons item skipped:', filename, error?.message || error);
@@ -317,6 +348,8 @@ async function findOpenverseAudio(query) {
 
     try {
       const buffer = await downloadBuffer(url, MAX_AUDIO_BYTES);
+      const playableMime = getWhatsAppAudioMimeType(buffer, filename, mimetype);
+      if (!playableMime) throw new Error('The audio codec is not supported for WhatsApp playback.');
       return {
         buffer,
         title: cleanMetadata(item?.title) || query,
@@ -325,7 +358,7 @@ async function findOpenverseAudio(query) {
         source: 'Openverse',
         sourceUrl: String(item?.foreign_landing_url || item?.detail_url || url),
         filename,
-        mimetype
+        mimetype: playableMime
       };
     } catch (error) {
       console.warn('[AuthorizedMedia] Openverse item skipped:', error?.message || error);
@@ -428,22 +461,29 @@ async function deliverMedia(context, query, kind) {
   const licenceText = media.licenseUrl ? '\nLicence: ' + media.licenseUrl : '';
   const sourceText = '\nSource: ' + media.sourceUrl;
 
-  if (kind === 'video') {
-    await client.sendMessage(destination, {
-      video: media.buffer,
-      mimetype: media.mimetype,
-      caption: attribution + licenceText + sourceText
-    });
-  } else {
-    await client.sendMessage(destination, {
-      audio: media.buffer,
-      mimetype: media.mimetype,
-      ptt: false,
-      fileName: media.filename
-    });
-    await client.sendMessage(destination, {
-      text: '🎵 ' + attribution + licenceText + sourceText
-    });
+  const acknowledgement = kind === 'video'
+    ? await client.sendMessage(destination, {
+        video: media.buffer,
+        mimetype: media.mimetype,
+        caption: attribution + licenceText + sourceText
+      })
+    : await client.sendMessage(destination, {
+        audio: media.buffer,
+        mimetype: media.mimetype,
+        ptt: false
+      });
+
+  const messageId = assertWhatsAppAccepted(acknowledgement, kind);
+  console.log('[AuthorizedMedia] WhatsApp accepted ' + kind + ' attachment:', messageId);
+
+  if (kind === 'audio') {
+    try {
+      await client.sendMessage(destination, {
+        text: '🎵 ' + attribution + licenceText + sourceText
+      });
+    } catch (error) {
+      console.warn('[AuthorizedMedia] Audio was accepted, but attribution text could not be sent:', error?.message || error);
+    }
   }
 
   return {
@@ -460,5 +500,7 @@ module.exports = {
   findMedia,
   findAuthorizedMedia: findMedia,
   deliverMedia,
-  isPermissiveLicense
+  isPermissiveLicense,
+  getWhatsAppAudioMimeType,
+  assertWhatsAppAccepted
 };
