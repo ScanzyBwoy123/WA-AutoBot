@@ -120,3 +120,45 @@ test('does not expose view-once media as downloadable ordinary media', async () 
   assert.equal(message.hasMedia, false);
   assert.equal(await message.downloadMedia(), null);
 });
+
+test('tracks bot-generated outgoing messages so their append events can be ignored', async () => {
+  const socket = createSocket();
+  const adapter = new BaileysClientAdapter(socket, {
+    normalizeMessageContent: value => value
+  });
+  const inbound = {
+    key: { remoteJid: '233555000222@s.whatsapp.net', id: 'inbound-1', fromMe: true },
+    message: { conversation: 'Hi' }
+  };
+
+  assert.equal(adapter.isBotGeneratedMessage(inbound), false);
+  await adapter.sendMessage('233555000222@s.whatsapp.net', 'AI reply');
+  const outgoing = {
+    key: { remoteJid: '233555000222@s.whatsapp.net', id: 'sent', fromMe: true },
+    message: { conversation: 'AI reply' }
+  };
+
+  assert.equal(adapter.isBotGeneratedMessage(outgoing), true);
+  assert.equal(adapter.isBotGeneratedMessage({
+    key: { remoteJid: '233555000333@s.whatsapp.net', id: 'sent', fromMe: true },
+    message: { conversation: 'AI reply' }
+  }), false);
+});
+
+test('message.reply records the bot-generated message ID', async () => {
+  const socket = createSocket();
+  const adapter = new BaileysClientAdapter(socket, {
+    normalizeMessageContent: value => value
+  });
+  const raw = {
+    key: { remoteJid: '233555000222@s.whatsapp.net', id: 'inbound-2', fromMe: true },
+    message: { conversation: 'Hi' }
+  };
+  const message = adapter.wrapMessage(raw);
+  await message.reply('One reply');
+
+  assert.equal(adapter.isBotGeneratedMessage({
+    key: { remoteJid: '233555000222@s.whatsapp.net', id: 'sent', fromMe: true },
+    message: { conversation: 'One reply' }
+  }), true);
+});
