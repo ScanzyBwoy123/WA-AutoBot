@@ -121,3 +121,39 @@ test('acknowledges the sender when AI service functions are unavailable', async 
   assert.equal(result.reason, 'AI_SERVICE_UNAVAILABLE');
   assert.match(replyText, /I received your message/i);
 });
+
+test('accepts fromMe messages only when explicitly identified as owner self-chat', () => {
+  const selfMessage = message({
+    fromMe: true,
+    from: '15550000000@s.whatsapp.net',
+    chatId: '15550000000@s.whatsapp.net'
+  });
+  assert.equal(isEligiblePrivateMessage(selfMessage), false);
+  assert.equal(isEligiblePrivateMessage(selfMessage, { allowOwnerSelfChat: true }), true);
+});
+
+test('responds to an explicitly authorized owner self-chat message', async () => {
+  let replyText = '';
+  const selfMessage = message({
+    fromMe: true,
+    from: '15550000000@s.whatsapp.net',
+    chatId: '15550000000@s.whatsapp.net',
+    reply: async text => { replyText = text; }
+  });
+  const result = await handleIncomingMessage({
+    phone: '15550000000',
+    message: selfMessage,
+    isOwnerSelfChat: true,
+    accountService: {
+      getAccount: () => ({ aiEnabled: true }),
+      checkAccount: () => ({ active: true })
+    },
+    aiProvider: {
+      getAskConversationId: () => 'owner-self-chat',
+      getAskMemoryIdentity: () => null,
+      askQuestion: async () => 'Owner self-chat is active.'
+    }
+  });
+  assert.equal(result.handled, true);
+  assert.equal(replyText, 'Owner self-chat is active.');
+});
