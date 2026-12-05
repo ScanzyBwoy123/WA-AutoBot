@@ -3,6 +3,7 @@
 const MAX_EXCHANGES = 6;
 const MAX_HISTORY_CHARACTERS = 12000;
 const HISTORY_TTL_MS = 2 * 60 * 60 * 1000;
+const MAX_CONVERSATIONS = 1000;
 const histories = new Map();
 
 function normalizeKey(key) {
@@ -51,10 +52,23 @@ function saveExchange(key, question, answer) {
     );
   }
 
+  const now = Date.now();
   histories.set(normalized, {
     messages,
-    updatedAt: Date.now()
+    updatedAt: now
   });
+
+  for (const [storedKey, entry] of histories) {
+    if (now - entry.updatedAt >= HISTORY_TTL_MS) {
+      histories.delete(storedKey);
+    }
+  }
+
+  while (histories.size > MAX_CONVERSATIONS) {
+    const oldestKey = histories.keys().next().value;
+    if (!oldestKey) break;
+    histories.delete(oldestKey);
+  }
 
   return true;
 }
@@ -90,6 +104,7 @@ module.exports = {
   MAX_EXCHANGES,
   MAX_HISTORY_CHARACTERS,
   HISTORY_TTL_MS,
+  MAX_CONVERSATIONS,
   getHistory,
   saveExchange,
   clearHistory,
