@@ -45,8 +45,8 @@ async function execute(context = {}, args = []) {
     });
 
     return '🎬 *VIDEO WATCH RESULTS — NOT DOWNLOADED*\n\n' +
-      'These are watch links only. No playable video attachment was found for "' + query +
-      '" in the connected licensed download sources.' +
+      'These are official viewing links only. No playable video attachment was available for "' + query +
+      '" from the connected download-permitted sources.' +
       (mediaFailure ? '\n\nDownload-source diagnostic: ' + mediaFailure : '') +
       '\n\n' + lines.join('\n\n');
   } catch (error) {
