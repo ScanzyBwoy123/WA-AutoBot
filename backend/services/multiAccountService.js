@@ -283,6 +283,15 @@ class MultiAccountService {
       this.accounts.values()
     );
   }
+  setAIEnabled(phone, enabled) {
+    const normalized = this.normalizeNumber(phone);
+    const account = this.getAccount(normalized);
+    if (!account) return false;
+    if (enabled && !this.isAccountActive(normalized)) return false;
+    account.aiEnabled = Boolean(enabled);
+    account.updatedAt = new Date().toISOString();
+    return this.saveAccounts();
+  }
   /*
    * --------------------------------------------------
    * EXPIRY CHECKS
