@@ -133,8 +133,10 @@ test('blocks sensitive memory content and unsupported categories', () => {
   }
 });
 
-test('identifies sensitive credential language', () => {
+test('identifies sensitive credential and personal information', () => {
   assert.equal(memory.isSensitiveText('My password is abc123'), true);
+  assert.equal(memory.isSensitiveText('My political party is X'), true);
+  assert.equal(memory.isSensitiveText('I have a medical condition'), true);
   assert.equal(memory.isSensitiveText('I enjoy building websites'), false);
 });
 
