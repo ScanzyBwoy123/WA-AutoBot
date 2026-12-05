@@ -15,6 +15,7 @@ function createMemoryStore(dataDirectory) {
   const dataFile = path.join(directory, 'memories.json');
   const pending = new Map();
   const lastExtraction = new Map();
+  const revisions = new Map();
   let state = { version: 1, memories: [], disabled: [], announcedPrivate: [], announcedGroups: [] };
 
   function load() {
@@ -78,6 +79,7 @@ function createMemoryStore(dataDirectory) {
   function setEnabled(owner, enabled) {
     if (!owner) return false;
     state.disabled = state.disabled.filter(item => item !== owner);
+    revisions.set(owner, (revisions.get(owner) || 0) + 1);
     if (!enabled) {
       state.disabled.push(owner);
       pending.delete(owner);
@@ -130,6 +132,7 @@ function createMemoryStore(dataDirectory) {
     const before = state.memories.length;
     state.memories = state.memories.filter(item => !(item.owner === owner && item.id === id));
     if (state.memories.length === before) return false;
+    revisions.set(owner, (revisions.get(owner) || 0) + 1);
     persist();
     return true;
   }
@@ -139,6 +142,7 @@ function createMemoryStore(dataDirectory) {
     const before = state.memories.length;
     state.memories = state.memories.filter(item => item.owner !== owner);
     const removed = before - state.memories.length;
+    revisions.set(owner, (revisions.get(owner) || 0) + 1);
     persist();
     return removed;
   }
@@ -184,8 +188,12 @@ function createMemoryStore(dataDirectory) {
     pending.set(owner, [...batch, ...(pending.get(owner) || [])].slice(-MAX_PENDING_MESSAGES));
   }
 
+  function getVersion(owner) {
+    return revisions.get(owner) || 0;
+  }
+
   load();
-  return { dataFile, getIdentity, getNoticeKey, isGroupMessage, isEnabled, setEnabled, list, add, remove, clear, hasNotice, markNotice, enqueue, takeBatch, shouldExtract, restoreBatch };
+  return { dataFile, getIdentity, getNoticeKey, isGroupMessage, isEnabled, setEnabled, list, add, remove, clear, hasNotice, markNotice, enqueue, takeBatch, shouldExtract, restoreBatch, getVersion };
 }
 
 function isSensitiveText(value) {
@@ -223,13 +231,14 @@ async function captureIncomingMessage({ phone, message } = {}) {
   if (count < BATCH_SIZE || !store.shouldExtract(owner)) return true;
   const batch = store.takeBatch(owner);
   if (!batch.length) return true;
+  const revision = store.getVersion(owner);
 
   try {
     const provider = require('./aiProvider');
     const facts = await provider.extractLongTermMemories({ messages: batch, requester: 'memory:' + owner });
-    store.add(owner, facts);
+    if (store.isEnabled(owner) && store.getVersion(owner) === revision) store.add(owner, facts);
   } catch (error) {
-    store.restoreBatch(owner, batch);
+    if (store.isEnabled(owner) && store.getVersion(owner) === revision) store.restoreBatch(owner, batch);
     console.warn('[LongTermMemory] Extraction deferred:', error?.message || error);
   }
   return true;
