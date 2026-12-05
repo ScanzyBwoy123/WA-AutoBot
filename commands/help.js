@@ -14,7 +14,8 @@ module.exports = {
       '.ping - Check bot response\n' +
       '.status - Show bot status\n' +
       '.support - Contact support\n\n' +
-      '🛡️ *Group Moderation*\n' +
+      '🛡️ *Group Commands*\n' +
+      '.poll "Question" "Option 1" "Option 2" - Create a group poll\n' +
       '.warn @member reason - Issue a member warning\n' +
       '.warnings @member - View warning history\n' +
       '.resetwarn @member - Clear warning history\n\n' +
