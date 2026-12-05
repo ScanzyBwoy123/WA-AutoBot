@@ -40,6 +40,20 @@ function safeQuery(value) {
     .slice(0, 160);
 }
 
+// Require every search term to appear in the result title or creator.
+// This blocks similar-title recordings by unrelated artists.
+function audioSearchTokens(value) {
+  return String(value || '').normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(/\\s+/).filter(Boolean);
+}
+
+function matchesRequestedAudio(query, title, creator) {
+  const requested = audioSearchTokens(query);
+  if (!requested.length) return false;
+  const available = new Set(audioSearchTokens(String(title || '') + ' ' + String(creator || '')));
+  return requested.every(token => available.has(token));
+}
+
 async function fetchJson(url, timeoutMs = SEARCH_TIMEOUT_MS) {
   const response = await fetch(url, {
     headers: {
@@ -200,6 +214,12 @@ async function findArchiveMedia(query, kind) {
         'https://archive.org/metadata/' + encodeURIComponent(identifier)
       );
       const metadata = metadataResponse?.metadata || {};
+      const title = String(metadata.title || doc.title || query).trim();
+      const creator = String(metadata.creator || doc.creator || 'Unknown creator').trim();
+      if (kind === 'audio' && !matchesRequestedAudio(query, title, creator)) {
+        console.info('[AuthorizedMedia] Skipping unrelated audio result:', title, creator);
+        continue;
+      }
       const licenseUrl = String(metadata.licenseurl || doc.licenseurl || '').trim();
 
       if (!isPermissiveLicense(licenseUrl, metadata.license || '')) continue;
@@ -218,9 +238,6 @@ async function findArchiveMedia(query, kind) {
         ? getWhatsAppAudioMimeType(buffer, filename, file.mime)
         : getMimeType(filename, kind, file.mime);
       if (!mimetype) throw new Error('The audio codec is not supported for WhatsApp playback.');
-      const title = String(metadata.title || doc.title || query).trim();
-      const creator = String(metadata.creator || doc.creator || 'Unknown creator').trim();
-
       return {
         buffer,
         title,
@@ -290,6 +307,12 @@ async function findCommonsMedia(query, kind) {
     if (size > maxBytes) continue;
 
     const metadata = image.extmetadata || {};
+    const creator = cleanMetadata(metadata.Artist?.value || metadata.Credit?.value) || 'Unknown creator';
+    const title = filename.replace(/\\.[^.]+$/, '');
+    if (kind === 'audio' && !matchesRequestedAudio(query, title, creator)) {
+      console.info('[AuthorizedMedia] Skipping unrelated audio result:', title, creator);
+      continue;
+    }
     const licenseUrl = cleanMetadata(metadata.LicenseUrl?.value);
     const licenseName = cleanMetadata(metadata.LicenseShortName?.value);
     if (!isPermissiveLicense(licenseUrl, licenseName)) continue;
@@ -336,6 +359,12 @@ async function searchOpenverseAudio(query) {
 async function findOpenverseAudio(query) {
   const items = await searchOpenverseAudio(query);
   for (const item of items) {
+    const title = cleanMetadata(item?.title) || query;
+    const creator = cleanMetadata(item?.creator) || 'Unknown creator';
+    if (!matchesRequestedAudio(query, title, creator)) {
+      console.info('[AuthorizedMedia] Skipping unrelated Openverse audio result:', title, creator);
+      continue;
+    }
     const licenseUrl = String(item?.license_url || '').trim();
     const license = String(item?.license || '').trim();
     if (!isPermissiveLicense(licenseUrl, license)) continue;
@@ -372,8 +401,8 @@ async function findOpenverseAudio(query) {
         if (!playableMime) throw new Error('The audio codec is not supported for WhatsApp playback.');
         return {
           buffer,
-          title: cleanMetadata(item?.title) || query,
-          creator: cleanMetadata(item?.creator) || 'Unknown creator',
+          title,
+          creator,
           licenseUrl,
           source: 'Openverse',
           sourceUrl: String(item?.foreign_landing_url || item?.detail_url || url),
@@ -405,6 +434,9 @@ async function findJamendoAudio(query) {
   const tracks = Array.isArray(result?.results) ? result.results : [];
 
   for (const track of tracks) {
+    const title = cleanMetadata(track?.name) || query;
+    const creator = cleanMetadata(track?.artist_name) || 'Unknown creator';
+    if (!matchesRequestedAudio(query, title, creator)) continue;
     const licenseUrl = String(track?.license_ccurl || '').trim();
     const downloadAllowed = track?.audiodownload_allowed === true || String(track?.audiodownload_allowed).toLowerCase() === 'true';
     if (!downloadAllowed || !isPermissiveLicense(licenseUrl)) continue;
@@ -415,8 +447,8 @@ async function findJamendoAudio(query) {
       const buffer = await downloadBuffer(url, MAX_AUDIO_BYTES);
       return {
         buffer,
-        title: cleanMetadata(track?.name) || query,
-        creator: cleanMetadata(track?.artist_name) || 'Unknown creator',
+        title,
+        creator,
         licenseUrl,
         source: 'Jamendo',
         sourceUrl: String(track?.shareurl || track?.shorturl || url),
@@ -534,6 +566,7 @@ module.exports = {
   findAuthorizedMedia: findMedia,
   deliverMedia,
   isPermissiveLicense,
+  matchesRequestedAudio,
   getWhatsAppAudioMimeType,
   assertWhatsAppAccepted
 };
