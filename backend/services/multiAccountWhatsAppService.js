@@ -7,6 +7,7 @@ const BaileysClientAdapter = require('./baileysClientAdapter').BaileysClientAdap
 const multiAccountService = require('./multiAccountService');
 const statusEngine = require('./statusEngine');
 const mediaEngine = require('./mediaEngine');
+const db = require('../database/db');
 
 class MultiAccountWhatsAppService {
   constructor() {
@@ -356,6 +357,7 @@ class MultiAccountWhatsAppService {
         }
         const message = client.wrapMessage(raw);
         if (!message) continue;
+        if (!message.fromMe) db.incrementMessages();
 
         client.emit('message_create', message);
         if (!message.fromMe) client.emit('message', message);
