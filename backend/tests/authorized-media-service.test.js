@@ -92,7 +92,12 @@ test('searches Openverse for licensed MP3 files and downloads provider-hosted me
 
 test('reports when every enabled media provider is unavailable', async t => {
   const originalFetch = global.fetch;
-  t.after(() => { global.fetch = originalFetch; });
+  const originalJamendoClientId = process.env.JAMENDO_CLIENT_ID;
+  t.after(() => {
+    global.fetch = originalFetch;
+    if (originalJamendoClientId === undefined) delete process.env.JAMENDO_CLIENT_ID;
+    else process.env.JAMENDO_CLIENT_ID = originalJamendoClientId;
+  });
   delete process.env.JAMENDO_CLIENT_ID;
   global.fetch = async () => new Response('provider unavailable', { status: 503 });
 
