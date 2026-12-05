@@ -36,6 +36,20 @@ function getMessageText(content) {
     '';
 }
 
+function containsViewOnceWrapper(value, seen = new Set()) {
+  if (!value || typeof value !== 'object' || seen.has(value)) return false;
+  seen.add(value);
+  for (const [key, child] of Object.entries(value)) {
+    if (
+      key === 'viewOnceMessage' ||
+      key === 'viewOnceMessageV2' ||
+      key === 'viewOnceMessageV2Extension'
+    ) return true;
+    if (containsViewOnceWrapper(child, seen)) return true;
+  }
+  return false;
+}
+
 function toWhatsAppJid(value) {
   const input = String(value || '').trim();
   if (!input) return '';
@@ -175,6 +189,58 @@ class BaileysClientAdapter extends EventEmitter {
     wrapped.getChat = async () => ({
       sendSeen: async () => this.readMessages([raw.key])
     });
+
+    wrapped.downloadQuotedMedia = async () => {
+      const messageType = getMessageType(content);
+      const contextInfo = content?.[messageType]?.contextInfo ||
+        content?.extendedTextMessage?.contextInfo ||
+        content?.imageMessage?.contextInfo ||
+        content?.videoMessage?.contextInfo;
+      const quotedMessage = contextInfo?.quotedMessage;
+      if (!quotedMessage || typeof quotedMessage !== 'object') {
+        throw new Error('Reply to an ordinary photo, video, audio, or document with .vv.');
+      }
+      if (containsViewOnceWrapper(quotedMessage)) {
+        throw new Error('View-once media is protected and cannot be downloaded or forwarded.');
+      }
+
+      const quotedContent = getMessageContent(quotedMessage, normalize);
+      const quotedType = getMessageType(quotedContent);
+      if (!MEDIA_TYPES.has(quotedType)) {
+        throw new Error('The quoted message does not contain supported ordinary media.');
+      }
+      if (typeof this.baileys.downloadMediaMessage !== 'function') {
+        throw new Error('WhatsApp media download is unavailable.');
+      }
+
+      const quotedRaw = {
+        key: {
+          remoteJid,
+          id: contextInfo.stanzaId || '',
+          participant: contextInfo.participant || raw.key.participant || undefined,
+          fromMe: false
+        },
+        message: quotedMessage
+      };
+      const buffer = await this.baileys.downloadMediaMessage(
+        quotedRaw,
+        'buffer',
+        {},
+        {
+          logger: this.logger,
+          reuploadRequest: this.socket.updateMediaMessage
+        }
+      );
+      if (!buffer) throw new Error('WhatsApp did not return the quoted media.');
+
+      const mediaContent = quotedContent[quotedType] || {};
+      return {
+        mimetype: mediaContent.mimetype || 'application/octet-stream',
+        data: Buffer.from(buffer).toString('base64'),
+        filename: mediaContent.fileName || `wa-autobot-quoted-${contextInfo.stanzaId || Date.now()}`,
+        ...(mediaContent.caption ? { caption: mediaContent.caption } : {})
+      };
+    };
 
     wrapped.downloadMedia = async () => {
       if (!hasMedia || typeof this.baileys.downloadMediaMessage !== 'function') {
