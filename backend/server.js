@@ -22,6 +22,8 @@ const multiAccountWhatsApp =
   require('./services/multiAccountWhatsAppService');
 const statusEngine =
   require('./services/statusEngine');
+const taskScheduler =
+  require('./services/taskScheduler');
 
 /*
 |--------------------------------------------------------------------------
@@ -779,6 +781,9 @@ const server =
         '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━'
       );
 
+      // Start the isolated scheduler after the HTTP service is listening.
+      taskScheduler.start(phone => multiAccountWhatsApp.getClient(phone));
+
       /*
        * IMPORTANT:
        * Start WhatsApp restoration ONLY
@@ -846,6 +851,7 @@ async function shutdown(signal) {
   );
 
   try {
+    taskScheduler.stop();
     if (
       typeof multiAccountWhatsApp.shutdown ===
       'function'
