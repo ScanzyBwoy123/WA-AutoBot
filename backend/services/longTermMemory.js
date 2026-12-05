@@ -55,7 +55,7 @@ function createMemoryStore(dataDirectory) {
     const chatId = String(message?.chatId || message?.from || '');
     if (!account || !chatId || chatId === 'status@broadcast') return null;
     const isGroup = /@g\.us$/i.test(chatId);
-    const participant = message?.key?.participant || message?.key?.participantPn || message?.key?.participantAlt || (message?.author && message.author !== chatId ? message.author : '');
+    const participant = message?.key?.participantPn || message?.key?.participant || message?.key?.participantAlt || (message?.author && message.author !== chatId ? message.author : '');
     if (isGroup && !participant) return null;
     const sender = isGroup ? String(participant) : chatId;
     return account + '|' + sender;
