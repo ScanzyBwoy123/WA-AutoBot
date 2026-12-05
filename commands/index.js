@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const db = require('../backend/database/db');
 
 const commands = new Map();
 const COMMANDS_DIR = __dirname;
@@ -2268,167 +2269,39 @@ loadCommands();
 |--------------------------------------------------------------------------
 */
 
-async function execute(
-  context = {},
-  input = ''
-) {
+async function execute(context = {}, input = '') {
+  let commandStarted = false;
   try {
-    /*
-     * Support both:
-     *
-     * execute(context, '.autolike on')
-     *
-     * and:
-     *
-     * execute({
-     *   ...context,
-     *   body: '.autolike on'
-     * })
-     */
-
     let text = input;
-
-    if (
-      !text &&
-      typeof context?.body === 'string'
-    ) {
-      text = context.body;
-    }
-
-    if (
-      !text &&
-      typeof context?.message?.body ===
-        'string'
-    ) {
-      text =
-        context.message.body;
-    }
-
-    text = String(
-      text || ''
-    ).trim();
-
-    if (!text) {
-      return null;
-    }
-
-    /*
-     * Commands must begin with a dot.
-     */
-
-    if (!text.startsWith('.')) {
-      return null;
-    }
-
-    /*
-     * Split command and arguments.
-     *
-     * Example:
-     * .autolike on
-     *
-     * command = autolike
-     * args = ['on']
-     */
-
-    const parts =
-      text
-        .slice(1)
-        .trim()
-        .split(/\s+/)
-        .filter(Boolean);
-
-    if (!parts.length) {
-      return null;
-    }
-
-    const commandName =
-      normalizeCommandName(
-        parts.shift()
-      );
-
+    if (!text && typeof context?.body === 'string') text = context.body;
+    if (!text && typeof context?.message?.body === 'string') text = context.message.body;
+    text = String(text || '').trim();
+    if (!text || !text.startsWith('.')) return null;
+    const parts = text.slice(1).trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return null;
+    const commandName = normalizeCommandName(parts.shift());
     const args = parts;
-
-    const command =
-      commands.get(commandName);
-
-    if (!command) {
-      return (
-        `❌ Unknown command: *.${commandName}*\n\n` +
-        'Use *.menu* to see available commands.'
-      );
+    const command = commands.get(commandName);
+    if (!command) return '❌ Unknown command: *.' + commandName + '*\n\nUse *.menu* to see available commands.';
+    const commandContext = { ...context, command: commandName, args };
+    let handler;
+    if (typeof command === 'function') handler = command;
+    else if (typeof command.execute === 'function') handler = command.execute;
+    else if (typeof command.run === 'function') handler = command.run;
+    else if (typeof command.handler === 'function') handler = command.handler;
+    db.incrementCommands();
+    commandStarted = true;
+    if (!handler) {
+      db.incrementCommandFailure();
+      return '❌ Command *.' + commandName + '* has no executable handler.';
     }
-
-    /*
-     * Every command receives the same context.
-     */
-
-    const commandContext = {
-      ...context,
-      command:
-        commandName,
-      args
-    };
-
-    /*
-     * Support several command module formats.
-     */
-
-    if (
-      typeof command === 'function'
-    ) {
-      return await command(
-        commandContext,
-        args
-      );
-    }
-
-    if (
-      typeof command.execute ===
-      'function'
-    ) {
-      return await command.execute(
-        commandContext,
-        args
-      );
-    }
-
-    if (
-      typeof command.run ===
-      'function'
-    ) {
-      return await command.run(
-        commandContext,
-        args
-      );
-    }
-
-    if (
-      typeof command.handler ===
-      'function'
-    ) {
-      return await command.handler(
-        commandContext,
-        args
-      );
-    }
-
-    return (
-      `❌ Command *.${commandName}* has no executable handler.`
-    );
-
+    const result = await handler(commandContext, args);
+    db.incrementCommandSuccess();
+    return result;
   } catch (error) {
-    console.error(
-      '[Commands] Execution error:',
-      error
-    );
-
-    return (
-      '❌ Command failed.\n\n' +
-      `${
-        error?.message ||
-        'Unknown error'
-      }`
-    );
+    if (commandStarted) db.incrementCommandFailure();
+    console.error('[Commands] Execution error:', error);
+    return '❌ Command failed.\n\n' + (error?.message || 'Unknown error');
   }
 }
 
