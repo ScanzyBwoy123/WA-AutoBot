@@ -25,7 +25,9 @@ module.exports = {
       '.autolike off - Stop automatic reactions\n\n' +
       '🧠 *AI & Productivity*\n' +
       '.translate <language> <text> - Translate text\n' +
-      '.tr <language> <text> - Translation shortcut\n\n' +
+      '.tr <language> <text> - Translation shortcut\n' +
+      '.ask <question> - Ask the AI assistant\n' +
+      '.ai <question> - AI assistant shortcut\n\n' +
       '🎵 *Media*\n' +
       '.play <song> - Play/download a song\n' +
       '.song <song> - Search for a song\n' +
