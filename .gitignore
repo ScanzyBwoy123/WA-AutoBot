@@ -21,6 +21,8 @@ node_modules/
 multi-account-data/
 **/multi-account-data/
 data/
+long-term-memory/
+**/long-term-memory/
 
 # Build output and logs
 frontend/dist/
