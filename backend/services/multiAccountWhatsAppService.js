@@ -356,6 +356,10 @@ class MultiAccountWhatsAppService {
       // Only verified owner self-chat messages may pass through the append path.
       if (event?.type !== 'notify' && event?.type !== 'append') return;
       for (const raw of event.messages || []) {
+        // Ignore messages emitted back by Baileys after this bot sent them.
+        // This is essential for owner self-chat, where both human and bot
+        // messages have fromMe=true and may arrive through the append event.
+        if (client.isBotGeneratedMessage?.(raw)) continue;
         if (this.isRevokeProtocolMessage(raw, baileys)) {
           const normalizedContent = typeof baileys?.normalizeMessageContent === 'function'
             ? baileys.normalizeMessageContent(raw.message)
