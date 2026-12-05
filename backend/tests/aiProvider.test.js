@@ -138,3 +138,50 @@ test('AI assistant includes recent conversation context for follow-up questions'
     }
   }
 });
+
+
+test('extracts eligible long-term memories through the configured AI provider', async () => {
+  const envKeys = ['AI_ENABLED', 'AI_API_BASE_URL', 'AI_MODEL', 'AI_API_KEY'];
+  const previousEnv = Object.fromEntries(envKeys.map(key => [key, process.env[key]]));
+  const originalFetch = global.fetch;
+  let requestBody;
+
+  for (const key of envKeys) {
+    if (key === 'AI_ENABLED') process.env[key] = 'true';
+    else if (key === 'AI_API_BASE_URL') process.env[key] = 'https://api.groq.com/openai/v1';
+    else if (key === 'AI_MODEL') process.env[key] = 'test-memory-model';
+    else process.env[key] = '';
+  }
+
+  global.fetch = async (_url, options) => {
+    requestBody = JSON.parse(options.body);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        choices: [{
+          message: {
+            content: '{"memories":[{"category":"interest","fact":"I enjoy robotics."}]}'
+          }
+        }]
+      })
+    };
+  };
+
+  try {
+    const facts = await aiProvider.extractLongTermMemories({
+      messages: ['I enjoy robotics.', 'I am learning JavaScript.'],
+      requester: 'memory-extraction-test'
+    });
+    assert.deepEqual(facts, [
+      { category: 'interest', fact: 'I enjoy robotics.' }
+    ]);
+    assert.match(requestBody.messages[0].content, /Do not infer identity/);
+  } finally {
+    global.fetch = originalFetch;
+    for (const key of envKeys) {
+      if (previousEnv[key] === undefined) delete process.env[key];
+      else process.env[key] = previousEnv[key];
+    }
+  }
+});
