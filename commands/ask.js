@@ -1,0 +1,41 @@
+'use strict';
+
+const aiProvider = require('../backend/services/aiProvider');
+
+module.exports = {
+  name: 'ask',
+  aliases: ['ai'],
+  category: 'AI & Productivity',
+  description: 'Ask the AI assistant a question',
+
+  async execute(context = {}, args = []) {
+    const question = Array.isArray(args) ? args.join(' ').trim() : '';
+
+    if (!question) {
+      return (
+        '🧠 *ASK AI*\n\n' +
+        'Ask a question or request an explanation.\n\n' +
+        'Usage: *.ask <your question>*\n' +
+        'Example: *.ask Explain photosynthesis simply*\n' +
+        'Shortcut: *.ai <your question>*'
+      );
+    }
+
+    const requester =
+      context?.chatId ||
+      context?.from ||
+      context?.phone ||
+      'unknown';
+
+    try {
+      const answer = await aiProvider.askQuestion({
+        question,
+        requester
+      });
+
+      return `🧠 *AI ASSISTANT*\n\n${answer}`;
+    } catch (error) {
+      return `⚠️ *AI request unavailable*\n\n${error?.message || 'An unexpected AI error occurred.'}`;
+    }
+  }
+};
