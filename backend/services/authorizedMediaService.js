@@ -326,6 +326,7 @@ async function searchOpenverseAudio(query) {
     q: safeQuery(query),
     page_size: '20',
     license: 'by,by-sa,by-nd,cc0,pdm',
+    extension: 'mp3',
     mature: 'false'
   });
   const result = await fetchJson('https://api.openverse.org/v1/audio/?' + params.toString());
@@ -335,33 +336,53 @@ async function searchOpenverseAudio(query) {
 async function findOpenverseAudio(query) {
   const items = await searchOpenverseAudio(query);
   for (const item of items) {
-    const url = String(item?.url || '').trim();
     const licenseUrl = String(item?.license_url || '').trim();
     const license = String(item?.license || '').trim();
-    if (!url || !isPermissiveLicense(licenseUrl, license)) continue;
+    if (!isPermissiveLicense(licenseUrl, license)) continue;
 
-    const filename = String(item?.file_name || url.split('/').pop() || '');
-    const mimetype = getMimeType(filename, 'audio', item?.filetype === 'mp3' ? 'audio/mpeg' : '');
-    if (!mimetype) continue;
-    const size = Number(item?.filesize || 0);
-    if (size > MAX_AUDIO_BYTES) continue;
-
-    try {
-      const buffer = await downloadBuffer(url, MAX_AUDIO_BYTES);
-      const playableMime = getWhatsAppAudioMimeType(buffer, filename, mimetype);
-      if (!playableMime) throw new Error('The audio codec is not supported for WhatsApp playback.');
-      return {
-        buffer,
-        title: cleanMetadata(item?.title) || query,
-        creator: cleanMetadata(item?.creator) || 'Unknown creator',
-        licenseUrl,
-        source: 'Openverse',
-        sourceUrl: String(item?.foreign_landing_url || item?.detail_url || url),
+    // Openverse's primary URL is a direct provider file URL. Some records also
+    // expose alternate encodings; try only MP3 candidates and let the strict
+    // download-host allowlist reject unsupported or unsafe destinations.
+    const candidates = [
+      { url: item?.url, filetype: item?.filetype, filesize: item?.filesize },
+      ...(Array.isArray(item?.alt_files) ? item.alt_files : [])
+    ];
+    for (const candidate of candidates) {
+      const url = String(candidate?.url || '').trim();
+      if (!url) continue;
+      const filename = String(
+        candidate?.file_name ||
+        candidate?.filename ||
+        url.split('?')[0].split('/').pop() ||
+        ''
+      );
+      const filetype = String(candidate?.filetype || '').toLowerCase();
+      const mimetype = getMimeType(
         filename,
-        mimetype: playableMime
-      };
-    } catch (error) {
-      console.warn('[AuthorizedMedia] Openverse item skipped:', error?.message || error);
+        'audio',
+        filetype === 'mp3' ? 'audio/mpeg' : ''
+      );
+      if (mimetype !== 'audio/mpeg') continue;
+      const size = Number(candidate?.filesize || candidate?.size || item?.filesize || 0);
+      if (size > MAX_AUDIO_BYTES) continue;
+
+      try {
+        const buffer = await downloadBuffer(url, MAX_AUDIO_BYTES);
+        const playableMime = getWhatsAppAudioMimeType(buffer, filename, mimetype);
+        if (!playableMime) throw new Error('The audio codec is not supported for WhatsApp playback.');
+        return {
+          buffer,
+          title: cleanMetadata(item?.title) || query,
+          creator: cleanMetadata(item?.creator) || 'Unknown creator',
+          licenseUrl,
+          source: 'Openverse',
+          sourceUrl: String(item?.foreign_landing_url || item?.detail_url || url),
+          filename,
+          mimetype: playableMime
+        };
+      } catch (error) {
+        console.warn('[AuthorizedMedia] Openverse candidate skipped:', url, error?.message || error);
+      }
     }
   }
   return null;
@@ -419,22 +440,34 @@ async function findMedia(query, kind) {
         { name: 'Internet Archive', search: () => findArchiveMedia(query, kind) },
         { name: 'Wikimedia Commons', search: () => findCommonsMedia(query, kind) },
         { name: 'Openverse', search: () => findOpenverseAudio(query) },
-        { name: 'Jamendo', search: () => findJamendoAudio(query) }
+        ...(String(process.env.JAMENDO_CLIENT_ID || '').trim()
+          ? [{ name: 'Jamendo', search: () => findJamendoAudio(query) }]
+          : [])
       ]
     : [
         { name: 'Internet Archive', search: () => findArchiveMedia(query, kind) },
         { name: 'Wikimedia Commons', search: () => findCommonsMedia(query, kind) }
       ];
 
+  const failures = [];
   for (const source of sources) {
     try {
       const media = await source.search();
       if (media) return media;
+      console.info('[AuthorizedMedia] No compatible licensed file found:', source.name);
     } catch (error) {
-      console.warn('[AuthorizedMedia] Source unavailable:', source.name, error?.message || error);
+      const reason = error?.message || String(error);
+      failures.push(source.name + ': ' + reason);
+      console.warn('[AuthorizedMedia] Source unavailable:', source.name, reason);
     }
   }
 
+  // Distinguish a genuine no-match from an outage affecting every provider.
+  if (failures.length === sources.length) {
+    const error = new Error('All connected media sources failed. ' + failures.join(' | '));
+    error.code = 'MEDIA_SOURCES_UNAVAILABLE';
+    throw error;
+  }
   return null;
 }
 
