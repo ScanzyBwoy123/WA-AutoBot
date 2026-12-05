@@ -206,8 +206,8 @@ class BaileysClientAdapter extends EventEmitter {
 
       const quotedContent = getMessageContent(quotedMessage, normalize);
       const quotedType = getMessageType(quotedContent);
-      if (!MEDIA_TYPES.has(quotedType)) {
-        throw new Error('The quoted message does not contain supported ordinary media.');
+      if (!new Set(['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage']).has(quotedType)) {
+        throw new Error('The quoted message does not contain a supported ordinary photo, video, audio, or document.');
       }
       if (typeof this.baileys.downloadMediaMessage !== 'function') {
         throw new Error('WhatsApp media download is unavailable.');
