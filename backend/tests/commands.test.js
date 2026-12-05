@@ -151,8 +151,12 @@ test('.pair registers an explicitly supplied new number before requesting its co
 
   const result = await router.execute({
     phone: '233554279349',
+    message: { fromMe: true, chatId: '233554279349@s.whatsapp.net' },
     multiAccountService: accountService,
     service: {
+      async isOwnerSelfChat(phone, message) {
+        return phone === '233501234567' && message.fromMe === true;
+      },
       requestPairingCode(phone) {
         requestedPhone = phone;
         assert.ok(registered.has(phone), 'target must be registered before pairing');
@@ -164,6 +168,45 @@ test('.pair registers an explicitly supplied new number before requesting its co
   assert.equal(createCalls, 1);
   assert.equal(requestedPhone, '233501234567');
   assert.match(result, /123-456/);
+});
+
+
+test('.pair withholds the pairing code outside the verified owner self-chat', async () => {
+  const result = await router.execute({
+    phone: '233554279349',
+    message: { fromMe: true, chatId: '233500000001@s.whatsapp.net' },
+    service: {
+      async isOwnerSelfChat() {
+        return false;
+      },
+      requestPairingCode() {
+        return { success: true, pairingCode: 'PRIVATE-123' };
+      }
+    }
+  }, '.pair');
+
+  assert.match(result, /Pairing code withheld/);
+  assert.doesNotMatch(result, /PRIVATE-123/);
+});
+
+test('.status never exposes a pairing code', async () => {
+  const result = await router.execute({
+    phone: '233554279349',
+    service: {
+      getStatus() {
+        return {
+          status: 'connecting',
+          connected: false,
+          pairingCode: 'PRIVATE-456',
+          autoView: false,
+          autoLike: false
+        };
+      }
+    }
+  }, '.status');
+
+  assert.match(result, /ACCOUNT STATUS/);
+  assert.doesNotMatch(result, /PRIVATE-456/);
 });
 
 test('.pair reuses an existing target account without resetting its trial', async () => {
