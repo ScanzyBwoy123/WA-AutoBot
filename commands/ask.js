@@ -27,9 +27,9 @@ module.exports = {
       if (!account) return '❌ Paired account was not found.';
 
       if (action === 'status') {
-        return '🤖 *CONVERSATIONAL AI*\\n\\nStatus: ' +
+        return '🤖 *CONVERSATIONAL AI*\n\nStatus: ' +
           (account.aiEnabled === true ? 'ON ✅' : 'OFF 🛑') +
-          '\\n\\nUse *.ai on* or *.ai off* to change it.';
+          '\n\nUse *.ai on* or *.ai off* to change it.';
       }
 
       if (typeof accountService.setAIEnabled !== 'function') {
@@ -45,8 +45,8 @@ module.exports = {
       }
 
       return enabled
-        ? '🤖 *CONVERSATIONAL AI ACTIVATED*\\n\\nI can now chat naturally with people who message this WhatsApp account.'
-        : '🛑 *CONVERSATIONAL AI DEACTIVATED*\\n\\nI will stop replying to ordinary messages. Existing bot commands will continue working.';
+        ? '🤖 *CONVERSATIONAL AI ACTIVATED*\n\nI can now chat naturally with people who message this WhatsApp account.'
+        : '🛑 *CONVERSATIONAL AI DEACTIVATED*\n\nI will stop replying to ordinary messages. Existing bot commands will continue working.';
     }
 
     if (!question) {
