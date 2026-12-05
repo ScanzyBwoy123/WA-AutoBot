@@ -104,6 +104,10 @@ class MultiAccountService {
         if (account.autoLike === undefined) {
           account.autoLike = false;
         }
+        if (account.aiEnabled === undefined) {
+          account.aiEnabled = true;
+          migrated = true;
+        }
         if (!account.reaction) {
           account.reaction =
             account.autoLikeReaction ||
