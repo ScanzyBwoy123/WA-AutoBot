@@ -2,8 +2,8 @@
 
 const PRIVATE_JID_SUFFIXES = ['@s.whatsapp.net', '@lid'];
 
-function isEligiblePrivateMessage(message = {}) {
-  if (!message || message.fromMe === true || message.isStatus === true) return false;
+function isEligiblePrivateMessage(message = {}, options = {}) {
+  if (!message || (message.fromMe === true && options.allowOwnerSelfChat !== true) || message.isStatus === true) return false;
   const chatId = String(message.chatId || message.from || '').trim().toLowerCase();
   const body = String(message.body || '').trim();
   if (!chatId || !body || body.startsWith('.') || body.length > 3500) return false;
@@ -21,9 +21,10 @@ async function handleIncomingMessage({
   message,
   accountService,
   aiProvider,
-  client
+  client,
+  isOwnerSelfChat = false
 } = {}) {
-  if (!isEligiblePrivateMessage(message)) {
+  if (!isEligiblePrivateMessage(message, { allowOwnerSelfChat: isOwnerSelfChat })) {
     return { handled: false, reason: 'NOT_ELIGIBLE_PRIVATE_MESSAGE' };
   }
 
@@ -43,6 +44,31 @@ async function handleIncomingMessage({
 
   const acknowledgement =
     '📩 I received your message, but I cannot generate a reply right now. Please try again shortly.';
+
+  // Only the paired account owner may create tasks through the private self-chat.
+  if (isOwnerSelfChat) {
+    try {
+      const naturalTasks = require('./naturalLanguageTasks');
+      const scheduler = require('./taskScheduler');
+      const ownerJid = String(message.chatId || message.from || '');
+      const confirmation = naturalTasks.handleConfirmation({
+        phone, ownerJid, text: message.body, store: scheduler.store
+      });
+      if (confirmation) {
+        await message.reply(confirmation);
+        return { handled: true, reason: 'TASK_CONFIRMATION_HANDLED' };
+      }
+      const request = naturalTasks.parseTaskRequest(message.body);
+      if (request) {
+        await message.reply(naturalTasks.createConfirmation({ phone, ownerJid, request }));
+        return { handled: true, reason: 'TASK_CONFIRMATION_REQUIRED' };
+      }
+    } catch (error) {
+      console.error('[NaturalLanguageTasks] Request handling failed:', error?.message || error);
+      await message.reply('⚠️ I could not prepare that task request. No task was scheduled.');
+      return { handled: true, reason: 'TASK_REQUEST_FAILED' };
+    }
+  }
 
   if (
     typeof aiProvider?.askQuestion !== 'function' ||
