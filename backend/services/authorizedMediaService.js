@@ -49,8 +49,12 @@ function audioSearchTokens(value) {
 
 function matchesRequestedAudio(query, title, creator) {
   const requested = audioSearchTokens(query);
+  const titleTokens = audioSearchTokens(title);
   if (!requested.length) return false;
-  const available = new Set(audioSearchTokens(String(title || '') + ' ' + String(creator || '')));
+  // A one-word title is ambiguous: accept it only when the catalogue title
+  // itself is that exact one-word title, not a longer title containing it.
+  if (requested.length === 1 && (titleTokens.length !== 1 || titleTokens[0] !== requested[0])) return false;
+  const available = new Set([...titleTokens, ...audioSearchTokens(creator)]);
   return requested.every(token => available.has(token));
 }
 
