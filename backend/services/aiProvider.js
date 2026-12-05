@@ -208,7 +208,7 @@ async function askQuestion({ question, requester, conversationId = requester, me
     try {
       const savedMemories = require('./longTermMemory').list(memoryIdentity).slice(0, 15);
       if (savedMemories.length) {
-        savedMemoryContext = '\\n\\nRelevant saved details about this speaker (use only when relevant; do not assume they are current if time-sensitive):\\n' + savedMemories.map(item => '- ' + item.fact).join('\\n');
+        savedMemoryContext = '\n\nRelevant saved details about this speaker (use only when relevant; do not assume they are current if time-sensitive):\n' + savedMemories.map(item => '- ' + item.fact).join('\n');
       }
     } catch (_) {}
   }
@@ -219,7 +219,7 @@ async function askQuestion({ question, requester, conversationId = requester, me
     messages: [
       {
         role: 'system',
-        content: 'You are a helpful, accurate and concise assistant. Answer the user\'s question clearly. Explain unfamiliar concepts in simple language when useful. Use the recent conversation only when it is relevant to the current question. If a follow-up is ambiguous, use the recent context when reasonably clear; otherwise ask a brief clarifying question. If a question is ambiguous, state the uncertainty instead of inventing facts. Do not claim to have performed actions you cannot perform.'
+        content: 'You are a helpful, accurate and concise assistant. Answer the user\'s question clearly. Explain unfamiliar concepts in simple language when useful. Use the recent conversation only when it is relevant to the current question. If a follow-up is ambiguous, use the recent context when reasonably clear; otherwise ask a brief clarifying question. If a question is ambiguous, state the uncertainty instead of inventing facts. Do not claim to have performed actions you cannot perform.' + savedMemoryContext
       },
       ...history,
       {
