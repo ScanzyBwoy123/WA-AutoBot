@@ -162,3 +162,61 @@ test('message.reply records the bot-generated message ID', async () => {
     message: { conversation: 'One reply' }
   }), true);
 });
+
+
+test('downloads quoted ordinary media but rejects quoted view-once media', async () => {
+  const socket = createSocket();
+  let downloaded = null;
+  const adapter = new BaileysClientAdapter(socket, {
+    normalizeMessageContent: value => value,
+    downloadMediaMessage: async raw => {
+      downloaded = raw;
+      return Buffer.from('quoted-image-bytes');
+    }
+  });
+  const ordinary = adapter.wrapMessage({
+    key: { remoteJid: '233555000222@s.whatsapp.net', id: 'command-1', fromMe: true },
+    message: {
+      extendedTextMessage: {
+        text: '.vv',
+        contextInfo: {
+          stanzaId: 'quoted-image-1',
+          quotedMessage: { imageMessage: { mimetype: 'image/png' } }
+        }
+      }
+    }
+  });
+
+  const media = await ordinary.downloadQuotedMedia();
+  assert.equal(media.mimetype, 'image/png');
+  assert.equal(Buffer.from(media.data, 'base64').toString(), 'quoted-image-bytes');
+  assert.equal(downloaded.key.id, 'quoted-image-1');
+
+  let protectedDownloadCalled = false;
+  const protectedAdapter = new BaileysClientAdapter(socket, {
+    normalizeMessageContent: value => value,
+    downloadMediaMessage: async () => {
+      protectedDownloadCalled = true;
+      return Buffer.from('must-not-download');
+    }
+  });
+  const protectedMessage = protectedAdapter.wrapMessage({
+    key: { remoteJid: '233555000222@s.whatsapp.net', id: 'command-2', fromMe: true },
+    message: {
+      extendedTextMessage: {
+        text: '.vv',
+        contextInfo: {
+          stanzaId: 'quoted-view-once-1',
+          quotedMessage: {
+            viewOnceMessageV2: {
+              message: { imageMessage: { mimetype: 'image/jpeg' } }
+            }
+          }
+        }
+      }
+    }
+  });
+
+  await assert.rejects(protectedMessage.downloadQuotedMedia(), /view-once media is protected/i);
+  assert.equal(protectedDownloadCalled, false);
+});
