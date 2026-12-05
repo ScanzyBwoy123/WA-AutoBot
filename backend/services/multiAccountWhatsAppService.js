@@ -365,6 +365,18 @@ class MultiAccountWhatsAppService {
         await this.cacheMessage(phone, message);
 
         if (!message.fromMe) {
+          // Capture useful text for opt-out, sender-isolated long-term AI memory.
+          // Run in the background so message handling and command replies are not blocked.
+          try {
+            const longTermMemory = require('./longTermMemory');
+            longTermMemory.captureIncomingMessage({ phone, message, client })
+              .catch(error => console.warn('[LongTermMemory] Capture failed:', error?.message || error));
+          } catch (error) {
+            console.warn('[LongTermMemory] Service unavailable:', error?.message || error);
+          }
+        }
+
+        if (!message.fromMe) {
           if (mediaEngine.isViewOnce(message)) {
             const account = multiAccountService.getAccount(phone);
             const ownerJid = account?.ownerJid || this.getOwnerJid(phone);
