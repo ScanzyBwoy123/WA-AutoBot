@@ -114,6 +114,7 @@ class MultiAccountService {
           account
         );
       }
+      if (migrated) this.saveAccounts();
       console.log(
         `[MultiAccountService] Loaded ${this.accounts.size} account(s)`
       );
