@@ -17,4 +17,8 @@ jobs:
           node-version: 22
       - name: Install backend dependencies
         run: npm --prefix backend install --ignore-scripts --no-audit --no-fund
+      - name: Build dashboard for API integration tests
+        run: |
+          npm --prefix frontend install --ignore-scripts --no-audit --no-fund
+          npm --prefix frontend run build
       - run: npm test
