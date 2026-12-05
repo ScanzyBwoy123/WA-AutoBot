@@ -75,7 +75,7 @@ function extractText(payload) {
   return '';
 }
 
-async function translateText({ targetLanguage, text, requester }) {
+async function requestCompletion({ messages, requester, maxTokens = 1000, emptyMessage }) {
   const config = getConfig();
 
   if (!config.enabled) {
@@ -83,12 +83,6 @@ async function translateText({ targetLanguage, text, requester }) {
   }
   if (!config.baseUrl || !config.model) {
     throw new Error('AI provider is not configured. Set AI_API_BASE_URL and AI_MODEL in the hosting environment.');
-  }
-  if (!targetLanguage || !text) {
-    throw new Error('Provide a target language and text to translate.');
-  }
-  if (text.length > MAX_TEXT_LENGTH) {
-    throw new Error('Text is too long. The limit is 3,500 characters per translation.');
   }
   if (!takeRateLimitSlot(requester)) {
     throw new Error('Rate limit reached. Try again in one minute.');
@@ -106,18 +100,9 @@ async function translateText({ targetLanguage, text, requester }) {
       signal: AbortSignal.timeout(20000),
       body: JSON.stringify({
         model: config.model,
-        messages: [
-          {
-            role: 'system',
-            content: 'You are a precise translation engine. Translate the user text into the requested target language. Preserve meaning, tone, names, numbers, formatting, and line breaks. Do not explain the translation or add commentary. If the text is already in the target language, return it unchanged.'
-          },
-          {
-            role: 'user',
-            content: `Target language: ${targetLanguage}\n\nText to translate:\n${text}`
-          }
-        ],
-        temperature: 0.2,
-        max_tokens: 900
+        messages,
+        temperature: 0.3,
+        max_tokens: maxTokens
       })
     });
   } catch (error) {
@@ -147,16 +132,67 @@ async function translateText({ targetLanguage, text, requester }) {
     throw new Error('AI provider returned an invalid response.');
   }
 
-  const translation = extractText(payload);
-  if (!translation) {
-    throw new Error('AI provider returned no translation. Try another model.');
+  const answer = extractText(payload);
+  if (!answer) {
+    throw new Error(emptyMessage || 'AI provider returned no response. Try again.');
   }
 
-  return translation;
+  return answer;
+}
+
+async function translateText({ targetLanguage, text, requester }) {
+  if (!targetLanguage || !text) {
+    throw new Error('Provide a target language and text to translate.');
+  }
+  if (text.length > MAX_TEXT_LENGTH) {
+    throw new Error('Text is too long. The limit is 3,500 characters per translation.');
+  }
+
+  return requestCompletion({
+    requester,
+    maxTokens: 900,
+    emptyMessage: 'AI provider returned no translation. Try another model.',
+    messages: [
+      {
+        role: 'system',
+        content: 'You are a precise translation engine. Translate the user text into the requested target language. Preserve meaning, tone, names, numbers, formatting, and line breaks. Do not explain the translation or add commentary. If the text is already in the target language, return it unchanged.'
+      },
+      {
+        role: 'user',
+        content: `Target language: ${targetLanguage}\n\nText to translate:\n${text}`
+      }
+    ]
+  });
+}
+
+async function askQuestion({ question, requester }) {
+  if (!question || typeof question !== 'string') {
+    throw new Error('Enter a question for the AI assistant.');
+  }
+  if (question.length > MAX_TEXT_LENGTH) {
+    throw new Error('Your question is too long. The limit is 3,500 characters.');
+  }
+
+  return requestCompletion({
+    requester,
+    maxTokens: 1100,
+    emptyMessage: 'AI provider returned no answer. Try asking in a different way.',
+    messages: [
+      {
+        role: 'system',
+        content: 'You are a helpful, accurate and concise assistant. Answer the user\'s question clearly. Explain unfamiliar concepts in simple language when useful. If a question is ambiguous, state the uncertainty instead of inventing facts. Do not claim to have performed actions you cannot perform.'
+      },
+      {
+        role: 'user',
+        content: question
+      }
+    ]
+  });
 }
 
 module.exports = {
   translateText,
+  askQuestion,
   getCompletionUrl,
   extractText
 };
