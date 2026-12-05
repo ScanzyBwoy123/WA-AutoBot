@@ -55,7 +55,11 @@ module.exports = {
         'Ask a question or request an explanation.\n\n' +
         'Usage: *.ask <your question>*\n' +
         'Example: *.ask Explain photosynthesis simply*\n' +
-        'Shortcut: *.ai <your question>*'
+        'Shortcut: *.ai <your question>*\n\n' +
+        '*Conversational AI controls:*\n' +
+        '• *.ai on* — Enable automatic replies\n' +
+        '• *.ai off* — Pause automatic replies\n' +
+        '• *.ai status* — Check AI status'
       );
     }
 
