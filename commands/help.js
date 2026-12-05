@@ -26,8 +26,9 @@ module.exports = {
       '🧠 *AI & Productivity*\n' +
       '.translate <language> <text> - Translate text\n' +
       '.tr <language> <text> - Translation shortcut\n' +
-      '.ask <question> - Ask the AI assistant\n' +
-      '.ai <question> - AI assistant shortcut\n\n' +
+      '.ask <question> - Ask the AI assistant with recent chat context\n' +
+      '.ai <question> - AI assistant shortcut\n' +
+      '.askreset - Clear your recent AI conversation context\n\n' +
       '🎵 *Media*\n' +
       '.play <song> - Play/download a song\n' +
       '.song <song> - Search for a song\n' +
