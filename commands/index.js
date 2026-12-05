@@ -278,10 +278,6 @@ async function statusCommand(context) {
             : 'Disconnected'
         )
       }\n` +
-      `Pairing: ${
-        result.pairingCode ||
-        'None'
-      }\n` +
       `Auto View: ${
         result.autoView !== undefined
           ? (
@@ -1271,6 +1267,20 @@ async function pairStatusCommand(context = {}) {
 |--------------------------------------------------------------------------
 */
 
+async function canRevealPairingCode(context, phone) {
+  const message = context?.message;
+  const service = context?.service;
+  if (message?.fromMe !== true || typeof service?.isOwnerSelfChat !== 'function') {
+    return false;
+  }
+  try {
+    return await service.isOwnerSelfChat(phone, message) === true;
+  } catch (error) {
+    console.warn('[Pair] Could not verify owner self-chat:', error?.message || error);
+    return false;
+  }
+}
+
 async function pairCommand(
   context,
   args = []
@@ -1318,7 +1328,12 @@ async function pairCommand(
         ? result
         : result?.pairingCode || result?.code || result?.data?.pairingCode;
 
-      if (code) return '🔐 *PAIRING CODE*\n\n' + 'Code: ' + String(code);
+      if (code) {
+        if (!(await canRevealPairingCode(context, phone))) {
+          return '🔒 Pairing code withheld. Run this command from the account owner’s private WhatsApp self-chat.';
+        }
+        return '🔐 *PAIRING CODE*\n\n' + 'Code: ' + String(code);
+      }
       if (result?.registered) return '✅ This WhatsApp account is already registered and does not need a pairing code.';
       throw new Error(result?.message || 'Pairing code was not returned.');
     }
