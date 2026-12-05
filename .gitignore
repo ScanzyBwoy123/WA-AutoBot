@@ -31,3 +31,7 @@ coverage/
 *.log
 npm-debug.log*
 .DS_Store
+
+# Persistent scheduled task data (runtime only)
+scheduled-tasks/
+**/scheduled-tasks/
