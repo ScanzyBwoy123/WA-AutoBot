@@ -39,7 +39,7 @@ module.exports = {
       '.play <song> - Play/download a song\n' +
       '.song <song> - Search for a song\n' +
       '.video <query> - Search for a video\n' +
-      '.vv - View a view-once message\n\n' +
+      '.vv - Privately forward quoted ordinary media to your own inbox (view-once media is protected)\n\n' +
       '🔐 *Other*\n' +
       '.antidelete - Anti-delete settings\n' +
       '.settings - Bot settings\n\n' +
