@@ -465,6 +465,40 @@ async function findJamendoAudio(query) {
   return null;
 }
 
+async function searchAppleMusicTrack(query) {
+  const term = safeQuery(query);
+  if (!term) return null;
+
+  const params = new URLSearchParams({
+    term,
+    entity: 'song',
+    media: 'music',
+    limit: '25'
+  });
+  const result = await fetchJson('https://itunes.apple.com/search?' + params.toString());
+  const tracks = Array.isArray(result?.results) ? result.results : [];
+
+  for (const track of tracks) {
+    const title = cleanMetadata(track?.trackName);
+    const creator = cleanMetadata(track?.artistName);
+    const officialUrl = String(track?.trackViewUrl || '').trim();
+    if (!title || !creator || !officialUrl) continue;
+    if (!matchesRequestedAudio(query, title, creator)) continue;
+
+    return {
+      title,
+      creator,
+      source: 'Apple Music',
+      sourceUrl: officialUrl,
+      officialUrl,
+      album: cleanMetadata(track?.collectionName),
+      linkOnly: true
+    };
+  }
+
+  return null;
+}
+
 async function findMedia(query, kind) {
   if (!['audio', 'video'].includes(kind)) {
     throw new Error('Media type must be audio or video.');
@@ -477,7 +511,8 @@ async function findMedia(query, kind) {
         { name: 'Openverse', search: () => findOpenverseAudio(query) },
         ...(String(process.env.JAMENDO_CLIENT_ID || '').trim()
           ? [{ name: 'Jamendo', search: () => findJamendoAudio(query) }]
-          : [])
+          : []),
+        { name: 'Apple Music catalogue', search: () => searchAppleMusicTrack(query) }
       ]
     : [
         { name: 'Internet Archive', search: () => findArchiveMedia(query, kind) },
@@ -522,6 +557,25 @@ async function deliverMedia(context, query, kind) {
 
   const media = await findMedia(query, kind);
   if (!media) return null;
+
+  if (media.linkOnly) {
+    const albumLine = media.album ? '\\nAlbum: ' + media.album : '';
+    const message = '🎵 ' + media.title + ' — ' + media.creator +
+      albumLine + '\\nOfficial listening link: ' + media.officialUrl +
+      '\\nThis catalogue result is available through the official music service; a downloadable full audio file was not available from the connected licensed sources.';
+    const acknowledgement = await client.sendMessage(destination, { text: message });
+    if (!acknowledgement?.key?.id) {
+      throw new Error('WhatsApp did not acknowledge the official song link message.');
+    }
+    return {
+      title: media.title,
+      creator: media.creator,
+      source: media.source,
+      sourceUrl: media.sourceUrl,
+      officialUrl: media.officialUrl,
+      deliveryType: 'official_link'
+    };
+  }
 
   const attribution = media.creator === 'Unknown creator'
     ? media.title
