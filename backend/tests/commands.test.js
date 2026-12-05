@@ -233,3 +233,39 @@ test('.pair reuses an existing target account without resetting its trial', asyn
   assert.equal(createCalls, 0);
   assert.match(result, /Your trial has expired/);
 });
+
+
+test('.poll sends a native single-choice poll to a WhatsApp group', async () => {
+  let sent = null;
+  const result = await router.execute({
+    chatId: '120363000000000000@g.us',
+    message: { from: '120363000000000000@g.us' },
+    client: {
+      async sendMessage(chatId, content) {
+        sent = { chatId, content };
+      }
+    }
+  }, '.poll "Where should we meet?" "Accra" "Kumasi" "Tamale"');
+
+  assert.equal(result, null);
+  assert.equal(sent.chatId, '120363000000000000@g.us');
+  assert.deepEqual(sent.content.poll, {
+    name: 'Where should we meet?',
+    values: ['Accra', 'Kumasi', 'Tamale'],
+    selectableCount: 1
+  });
+});
+
+test('.poll rejects private chats and invalid option counts', async () => {
+  const privateResult = await router.execute({
+    message: { from: '233501234567@s.whatsapp.net' },
+    client: { sendMessage() { throw new Error('must not send'); } }
+  }, '.poll "Question?" "Yes" "No"');
+  assert.match(privateResult, /only be used inside a WhatsApp group/);
+
+  const invalidResult = await router.execute({
+    message: { from: '120363000000000000@g.us' },
+    client: { sendMessage() { throw new Error('must not send'); } }
+  }, '.poll "Question?" "Yes"');
+  assert.match(invalidResult, /2 and 12 options/);
+});
