@@ -241,12 +241,17 @@ function getAskConversationId(context) {
   return require('./askConversationMemory').getConversationId(context);
 }
 
+function getAskMemoryIdentity(context) {
+  return require('./longTermMemory').getMemoryIdentity(context);
+}
+
 module.exports = {
   translateText,
   askQuestion,
   extractLongTermMemories,
   clearAskHistory,
   getAskConversationId,
+  getAskMemoryIdentity,
   getCompletionUrl,
   extractText
 };
