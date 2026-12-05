@@ -7,6 +7,8 @@ const BaileysClientAdapter = require('./baileysClientAdapter').BaileysClientAdap
 const multiAccountService = require('./multiAccountService');
 const statusEngine = require('./statusEngine');
 const mediaEngine = require('./mediaEngine');
+const conversationalAI = require('./conversationalAI');
+const aiProvider = require('./aiProvider');
 const db = require('../database/db');
 
 class MultiAccountWhatsAppService {
@@ -396,6 +398,18 @@ class MultiAccountWhatsAppService {
             });
           } catch (error) {
             console.error(`[AdminProtection] Handler error for ${phone}:`, error?.message || error);
+          }
+
+          try {
+            await conversationalAI.handleIncomingMessage({
+              phone,
+              message,
+              accountService: multiAccountService,
+              aiProvider,
+              client
+            });
+          } catch (error) {
+            console.error(`[ConversationalAI] Reply failed for ${phone}:`, error?.message || error);
           }
         } else if (message.body.startsWith('.')) {
           const accountStatus = multiAccountService.checkAccount(phone);
