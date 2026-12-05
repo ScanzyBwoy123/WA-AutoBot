@@ -40,12 +40,29 @@ module.exports = {
     }
 
     const items = memory.list(owner);
-    if (!items.length) {
-      return '🧠 You have no saved long-term memories yet.\n\nUseful details may be saved automatically after enough conversation messages. Use *.memoryoff* to disable this feature.';
+    const response = !items.length
+      ? '🧠 You have no saved long-term memories yet.\n\nUseful details may be saved automatically after enough conversation messages. Use *.memoryoff* to disable this feature.'
+      : '🧠 *YOUR SAVED MEMORIES* (' + items.length + ')\n\n' +
+        items.map(item => '• *' + item.id + '* [' + item.category + ']\n  ' + item.fact).join('\n\n') +
+        '\n\nUse *.forget <ID>* to delete one, *.forgetall* to delete all, or *.memoryoff* to stop future saving.';
+
+    const chatId = String(context.message?.chatId || context.message?.from || '');
+    if (/@g\.us$/i.test(chatId)) {
+      const sender = context.message?.key?.participant ||
+        context.message?.key?.participantPn ||
+        context.message?.key?.participantAlt ||
+        (context.message?.author && context.message.author !== chatId ? context.message.author : '');
+      if (!sender || typeof context.client?.sendMessage !== 'function') {
+        return '⚠️ I could not verify your private sender address. Please use *.memories* in a private chat.';
+      }
+      try {
+        await context.client.sendMessage(sender, { text: response });
+        return '📩 Your saved memories have been sent to your private WhatsApp chat.';
+      } catch (_) {
+        return '⚠️ I could not send your memories privately. Please use *.memories* in a private chat.';
+      }
     }
 
-    return '🧠 *YOUR SAVED MEMORIES* (' + items.length + ')\n\n' +
-      items.map(item => '• *' + item.id + '* [' + item.category + ']\n  ' + item.fact).join('\n\n') +
-      '\n\nUse *.forget <ID>* to delete one, *.forgetall* to delete all, or *.memoryoff* to stop future saving.';
+    return response;
   }
 };
