@@ -198,6 +198,7 @@ test('reports when every enabled media provider is unavailable', async t => {
     error => error.code === 'MEDIA_SOURCES_UNAVAILABLE' &&
       /Internet Archive/.test(error.message) &&
       /Wikimedia Commons/.test(error.message) &&
-      /Openverse/.test(error.message) &&\n      /Apple Music catalogue/.test(error.message)
+      /Openverse/.test(error.message) &&
+      /Apple Music catalogue/.test(error.message)
   );
 });
