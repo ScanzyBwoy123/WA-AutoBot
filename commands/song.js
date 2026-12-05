@@ -28,11 +28,11 @@ module.exports = {
       }
 
       if (result.deliveryType === 'official_link') {
-        return '🎵 *SONG FOUND*\\n\\n' + result.title +
-          '\\nArtist: ' + result.creator +
-          '\\nCatalogue: ' + result.source +
-          '\\nOfficial listening link: ' + result.officialUrl +
-          '\\n\\nA downloadable full audio file was not available from the licensed download sources, so I sent the official listening link instead.';
+        return '🎵 *SONG FOUND*\n\n' + result.title +
+          '\nArtist: ' + result.creator +
+          '\nCatalogue: ' + result.source +
+          '\nOfficial listening link: ' + result.officialUrl +
+          '\n\nA downloadable full audio file was not available from the licensed download sources, so I sent the official listening link instead.';
       }
 
       return '🎵 *AUDIO SENT*\n\n' + result.title +
