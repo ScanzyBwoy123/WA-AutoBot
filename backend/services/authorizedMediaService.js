@@ -222,7 +222,8 @@ async function findArchiveMedia(query, kind) {
         'https://archive.org/metadata/' + encodeURIComponent(identifier)
       );
       const metadata = metadataResponse?.metadata || {};
-      const title = String(metadata.title || doc.title || query).trim();
+      const title = String(metadata.title || doc.title || '').trim();
+      if (!title) continue;
       const creator = String(metadata.creator || doc.creator || 'Unknown creator').trim();
       const matches = kind === 'audio'
         ? matchesRequestedAudio(query, title, creator)
