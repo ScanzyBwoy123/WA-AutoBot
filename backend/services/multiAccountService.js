@@ -235,6 +235,8 @@ class MultiAccountService {
         false,
       autoLike:
         false,
+      aiEnabled:
+        true,
       reaction:
         '❤️',
       autoLikeReaction:
