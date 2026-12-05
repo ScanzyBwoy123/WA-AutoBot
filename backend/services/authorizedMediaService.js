@@ -47,15 +47,19 @@ function audioSearchTokens(value) {
     .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/).filter(Boolean);
 }
 
-function matchesRequestedAudio(query, title, creator) {
+function matchesRequestedMedia(query, title, creator, options = {}) {
   const requested = audioSearchTokens(query);
   const titleTokens = audioSearchTokens(title);
   if (!requested.length) return false;
-  // A one-word title is ambiguous: accept it only when the catalogue title
-  // itself is that exact one-word title, not a longer title containing it.
-  if (requested.length === 1 && (titleTokens.length !== 1 || titleTokens[0] !== requested[0])) return false;
+  // Audio's one-word searches must be exact to avoid ambiguous song matches.
+  if (options.exactSingleTitle && requested.length === 1 &&
+      (titleTokens.length !== 1 || titleTokens[0] !== requested[0])) return false;
   const available = new Set([...titleTokens, ...audioSearchTokens(creator)]);
   return requested.every(token => available.has(token));
+}
+
+function matchesRequestedAudio(query, title, creator) {
+  return matchesRequestedMedia(query, title, creator, { exactSingleTitle: true });
 }
 
 async function fetchJson(url, timeoutMs = SEARCH_TIMEOUT_MS) {
@@ -220,8 +224,11 @@ async function findArchiveMedia(query, kind) {
       const metadata = metadataResponse?.metadata || {};
       const title = String(metadata.title || doc.title || query).trim();
       const creator = String(metadata.creator || doc.creator || 'Unknown creator').trim();
-      if (kind === 'audio' && !matchesRequestedAudio(query, title, creator)) {
-        console.info('[AuthorizedMedia] Skipping unrelated audio result:', title, creator);
+      const matches = kind === 'audio'
+        ? matchesRequestedAudio(query, title, creator)
+        : matchesRequestedMedia(query, title, creator);
+      if (!matches) {
+        console.info('[AuthorizedMedia] Skipping unrelated ' + kind + ' result:', title, creator);
         continue;
       }
       const licenseUrl = String(metadata.licenseurl || doc.licenseurl || '').trim();
@@ -313,8 +320,11 @@ async function findCommonsMedia(query, kind) {
     const metadata = image.extmetadata || {};
     const creator = cleanMetadata(metadata.Artist?.value || metadata.Credit?.value) || 'Unknown creator';
     const title = filename.replace(/\.[^.]+$/, '');
-    if (kind === 'audio' && !matchesRequestedAudio(query, title, creator)) {
-      console.info('[AuthorizedMedia] Skipping unrelated audio result:', title, creator);
+    const matches = kind === 'audio'
+      ? matchesRequestedAudio(query, title, creator)
+      : matchesRequestedMedia(query, title, creator);
+    if (!matches) {
+      console.info('[AuthorizedMedia] Skipping unrelated ' + kind + ' result:', title, creator);
       continue;
     }
     const licenseUrl = cleanMetadata(metadata.LicenseUrl?.value);
@@ -624,6 +634,7 @@ module.exports = {
   deliverMedia,
   isPermissiveLicense,
   matchesRequestedAudio,
+  matchesRequestedMedia,
   getWhatsAppAudioMimeType,
   assertWhatsAppAccepted
 };
