@@ -165,7 +165,35 @@ async function translateText({ targetLanguage, text, requester }) {
   });
 }
 
-async function askQuestion({ question, requester, conversationId = requester }) {
+async function extractLongTermMemories({ messages, requester }) {
+  if (!Array.isArray(messages) || !messages.length) return [];
+  const source = messages.slice(0, 10).map((message, index) => (index + 1) + '. ' + String(message || '').slice(0, 1800)).join('\n');
+  const raw = await requestCompletion({
+    requester,
+    maxTokens: 450,
+    emptyMessage: 'AI provider returned no memory extraction result.',
+    messages: [
+      {
+        role: 'system',
+        content: 'You extract only stable, useful, non-sensitive facts that the speaker clearly stated about themselves. Allowed categories: preference, interest, goal, project, communication. Do not infer identity, age, location, health, finances, religion, politics, relationships, sexuality, legal status, or other sensitive personal data. Ignore secrets, credentials, passwords, codes, account numbers, and facts about other people. Ignore temporary small talk and uncertain claims. Return ONLY valid JSON in this exact shape: {"memories":[{"category":"preference|interest|goal|project|communication","fact":"short first-person fact"}]}. Return an empty memories array when nothing qualifies. Maximum 5 facts. Do not quote entire messages.'
+      },
+      { role: 'user', content: 'Review these recent messages from one speaker and extract eligible facts about that speaker only:\n' + source }
+    ]
+  });
+  let parsed;
+  try {
+    const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+    parsed = JSON.parse(cleaned);
+  } catch (_) {
+    throw new Error('AI memory extraction returned invalid JSON.');
+  }
+  if (!Array.isArray(parsed?.memories)) return [];
+  return parsed.memories.slice(0, 5).filter(item =>
+    item && typeof item.fact === 'string' && typeof item.category === 'string'
+  ).map(item => ({ category: item.category.toLowerCase(), fact: item.fact.trim() }));
+}
+
+async function askQuestion({ question, requester, conversationId = requester, memoryIdentity }) {
   if (!question || typeof question !== 'string') {
     throw new Error('Enter a question for the AI assistant.');
   }
@@ -175,6 +203,15 @@ async function askQuestion({ question, requester, conversationId = requester }) 
 
   const memory = require('./askConversationMemory');
   const history = memory.getHistory(conversationId);
+  let savedMemoryContext = '';
+  if (memoryIdentity) {
+    try {
+      const savedMemories = require('./longTermMemory').list(memoryIdentity).slice(0, 15);
+      if (savedMemories.length) {
+        savedMemoryContext = '\\n\\nRelevant saved details about this speaker (use only when relevant; do not assume they are current if time-sensitive):\\n' + savedMemories.map(item => '- ' + item.fact).join('\\n');
+      }
+    } catch (_) {}
+  }
   const answer = await requestCompletion({
     requester,
     maxTokens: 1100,
@@ -207,6 +244,7 @@ function getAskConversationId(context) {
 module.exports = {
   translateText,
   askQuestion,
+  extractLongTermMemories,
   clearAskHistory,
   getAskConversationId,
   getCompletionUrl,
