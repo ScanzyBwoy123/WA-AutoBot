@@ -37,13 +37,20 @@ async function handleIncomingMessage({
     return { handled: false, reason: 'ACCOUNT_INACTIVE' };
   }
 
+  if (typeof message.reply !== 'function') {
+    return { handled: false, reason: 'MESSAGE_REPLY_UNAVAILABLE' };
+  }
+
+  const acknowledgement =
+    '📩 I received your message, but I cannot generate a reply right now. Please try again shortly.';
+
   if (
     typeof aiProvider?.askQuestion !== 'function' ||
     typeof aiProvider?.getAskConversationId !== 'function' ||
-    typeof aiProvider?.getAskMemoryIdentity !== 'function' ||
-    typeof message.reply !== 'function'
+    typeof aiProvider?.getAskMemoryIdentity !== 'function'
   ) {
-    return { handled: false, reason: 'AI_SERVICE_UNAVAILABLE' };
+    await message.reply(acknowledgement);
+    return { handled: true, reason: 'AI_SERVICE_UNAVAILABLE' };
   }
 
   const context = {
@@ -53,14 +60,26 @@ async function handleIncomingMessage({
     from: message.from,
     chatId: message.chatId || message.from
   };
-  const conversationId = aiProvider.getAskConversationId(context);
-  const memoryIdentity = aiProvider.getAskMemoryIdentity(context);
-  const answer = await aiProvider.askQuestion({
-    question: String(message.body).trim(),
-    requester: conversationId,
-    conversationId,
-    memoryIdentity
-  });
+
+  let conversationId;
+  let answer;
+  try {
+    conversationId = aiProvider.getAskConversationId(context);
+    const memoryIdentity = aiProvider.getAskMemoryIdentity(context);
+    answer = await aiProvider.askQuestion({
+      question: String(message.body).trim(),
+      requester: conversationId,
+      conversationId,
+      memoryIdentity
+    });
+  } catch (error) {
+    console.error(
+      `[ConversationalAI] Generation failed for ${phone}:`,
+      error?.message || error
+    );
+    await message.reply(acknowledgement);
+    return { handled: true, reason: 'AI_GENERATION_FAILED', conversationId };
+  }
 
   await message.reply(answer);
   return { handled: true, conversationId };
