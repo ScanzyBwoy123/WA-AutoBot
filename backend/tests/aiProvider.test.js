@@ -61,3 +61,21 @@ test('AI calls remain disabled unless explicitly enabled', async () => {
     else process.env.AI_ENABLED = previous;
   }
 });
+
+test('AI question requests remain disabled unless explicitly enabled', async () => {
+  const previous = process.env.AI_ENABLED;
+  delete process.env.AI_ENABLED;
+
+  try {
+    await assert.rejects(
+      aiProvider.askQuestion({
+        question: 'What is photosynthesis?',
+        requester: 'ask-test'
+      }),
+      /not enabled yet/
+    );
+  } finally {
+    if (previous === undefined) delete process.env.AI_ENABLED;
+    else process.env.AI_ENABLED = previous;
+  }
+});
