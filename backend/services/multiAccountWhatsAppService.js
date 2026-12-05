@@ -197,6 +197,20 @@ class MultiAccountWhatsAppService {
 
   async handleMessageRevokeKey(phone, key, source = 'unknown') {
     if (!multiAccountService.getAntiDelete(phone)) return false;
+
+    // Do not recover messages deleted from the owner's own WhatsApp self-chat
+    // back into that same inbox. Other chats, including owner-sent messages,
+    // continue through the normal AntiDelete recovery path.
+    if (key?.fromMe === true && await this.isOwnerSelfChat(phone, {
+      fromMe: true,
+      chatId: key.remoteJid,
+      from: key.remoteJid,
+      key
+    })) {
+      console.log(`[AntiDelete] Skipped owner self-chat deletion for ${phone}`);
+      return false;
+    }
+
     const store = this.getMessageStore(phone);
     const candidates = this.getMessageKeyCandidates(key);
     const cachedId = candidates.find(id => store.has(id));
