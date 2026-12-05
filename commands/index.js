@@ -1267,7 +1267,7 @@ async function pairStatusCommand(context = {}) {
 |--------------------------------------------------------------------------
 */
 
-async function canRevealPairingCode(context, phone) {
+async function canRevealPairingCode(context, requesterPhone) {
   const message = context?.message;
   const service = context?.service;
   if (message?.fromMe !== true || typeof service?.isOwnerSelfChat !== 'function') {
@@ -1288,6 +1288,7 @@ async function pairCommand(
   const requestedPhone = String(args?.[0] || '').replace(/\D/g, '');
   const phone = requestedPhone || String(context?.phone || '').replace(/\D/g, '');
   const service = context?.service;
+  const requesterPhone = String(context?.phone || '').replace(/\D/g, '');
   const accountService =
     context?.multiAccountService ||
     context?.accountService;
@@ -1329,7 +1330,7 @@ async function pairCommand(
         : result?.pairingCode || result?.code || result?.data?.pairingCode;
 
       if (code) {
-        if (!(await canRevealPairingCode(context, phone))) {
+        if (!(await canRevealPairingCode(context, requesterPhone))) {
           return '🔒 Pairing code withheld. Run this command from the account owner’s private WhatsApp self-chat.';
         }
         return '🔐 *PAIRING CODE*\n\n' + 'Code: ' + String(code);
