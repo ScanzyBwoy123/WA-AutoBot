@@ -43,8 +43,8 @@ function safeQuery(value) {
 // Require every search term to appear in the result title or creator.
 // This blocks similar-title recordings by unrelated artists.
 function audioSearchTokens(value) {
-  return String(value || '').normalize('NFKD').replace(/[\\u0300-\\u036f]/g, '')
-    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(/\\s+/).filter(Boolean);
+  return String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/).filter(Boolean);
 }
 
 function matchesRequestedAudio(query, title, creator) {
@@ -308,7 +308,7 @@ async function findCommonsMedia(query, kind) {
 
     const metadata = image.extmetadata || {};
     const creator = cleanMetadata(metadata.Artist?.value || metadata.Credit?.value) || 'Unknown creator';
-    const title = filename.replace(/\\.[^.]+$/, '');
+    const title = filename.replace(/\.[^.]+$/, '');
     if (kind === 'audio' && !matchesRequestedAudio(query, title, creator)) {
       console.info('[AuthorizedMedia] Skipping unrelated audio result:', title, creator);
       continue;
@@ -323,11 +323,10 @@ async function findCommonsMedia(query, kind) {
         ? getWhatsAppAudioMimeType(buffer, filename, mimetype)
         : mimetype;
       if (!playableMime) throw new Error('The audio codec is not supported for WhatsApp playback.');
-      const creator = cleanMetadata(metadata.Artist?.value || metadata.Credit?.value) || 'Unknown creator';
 
       return {
         buffer,
-        title: filename.replace(/\.[^.]+$/, ''),
+        title,
         creator,
         licenseUrl: licenseUrl || licenseName,
         source: 'Wikimedia Commons',
