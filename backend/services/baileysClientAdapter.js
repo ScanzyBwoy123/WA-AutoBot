@@ -70,6 +70,9 @@ class BaileysClientAdapter extends EventEmitter {
     // IDs sent by this bot are remembered so append events cannot be mistaken
     // for fresh owner-authored self-chat prompts.
     this.botGeneratedMessageIds = new Set();
+    // Keep a bounded cache of original messages so quoted media downloads retain
+    // the complete Baileys media keys, directPath, URL, and encryption metadata.
+    this.recentMessages = new Map();
   }
 
   setInfo(user) {
@@ -91,6 +94,16 @@ class BaileysClientAdapter extends EventEmitter {
 
   wrapMessage(raw) {
     if (!raw?.key || !raw?.message) return null;
+
+    const messageCacheKey = raw.key.id ? `${raw.key.remoteJid || ''}:${raw.key.id}` : '';
+    if (messageCacheKey) {
+      this.recentMessages.set(messageCacheKey, raw);
+      while (this.recentMessages.size > 500) {
+        const oldest = this.recentMessages.keys().next().value;
+        if (!oldest) break;
+        this.recentMessages.delete(oldest);
+      }
+    }
 
     const normalize = this.baileys.normalizeMessageContent;
     const content = getMessageContent(raw.message, normalize);
@@ -204,7 +217,24 @@ class BaileysClientAdapter extends EventEmitter {
         throw new Error('View-once media is protected and cannot be downloaded or forwarded.');
       }
 
-      const quotedContent = getMessageContent(quotedMessage, normalize);
+      const quotedId = contextInfo.stanzaId || '';
+      const cachedQuotedRaw = quotedId
+        ? this.recentMessages.get(`${remoteJid}:${quotedId}`)
+        : null;
+      const quotedRaw = cachedQuotedRaw || {
+        key: {
+          remoteJid,
+          id: quotedId,
+          participant: contextInfo.participant || raw.key.participant || undefined,
+          fromMe: false
+        },
+        message: quotedMessage
+      };
+      if (containsViewOnceWrapper(quotedRaw.message)) {
+        throw new Error('View-once media is protected and cannot be downloaded or forwarded.');
+      }
+
+      const quotedContent = getMessageContent(quotedRaw.message, normalize);
       const quotedType = getMessageType(quotedContent);
       if (!new Set(['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage']).has(quotedType)) {
         throw new Error('The quoted message does not contain a supported ordinary photo, video, audio, or document.');
@@ -212,16 +242,6 @@ class BaileysClientAdapter extends EventEmitter {
       if (typeof this.baileys.downloadMediaMessage !== 'function') {
         throw new Error('WhatsApp media download is unavailable.');
       }
-
-      const quotedRaw = {
-        key: {
-          remoteJid,
-          id: contextInfo.stanzaId || '',
-          participant: contextInfo.participant || raw.key.participant || undefined,
-          fromMe: false
-        },
-        message: quotedMessage
-      };
       const buffer = await this.baileys.downloadMediaMessage(
         quotedRaw,
         'buffer',
