@@ -440,19 +440,23 @@ class MultiAccountService {
       String(
         process.env.DEV_MODE || ''
       ).toLowerCase() === 'true';
-    const devPhone =
-      this.normalizeNumber(
+    // Support a comma-separated personal developer allowlist.
+    // Keep DEV_TEST_PHONE for backward compatibility with older deployments.
+    const devPhones = new Set(
+      [
+        ...String(process.env.DEV_TEST_PHONES || '').split(','),
         process.env.DEV_TEST_PHONE || ''
-      );
+      ]
+        .map(value => this.normalizeNumber(value))
+        .filter(Boolean)
+    );
     const normalizedPhone =
       this.normalizeNumber(
         phone
       );
     const isDeveloperAccount =
       devMode &&
-      devPhone &&
-      normalizedPhone ===
-        devPhone;
+      devPhones.has(normalizedPhone);
     if (isDeveloperAccount) {
       return {
         exists: true,
@@ -608,6 +612,15 @@ class MultiAccountService {
           'INACTIVE',
         message:
           'Your account is inactive.'
+      };
+    }
+    if (result.reason === 'DEVELOPER_TEST') {
+      return {
+        allowed: true,
+        reason: 'DEVELOPER_TEST',
+        message: 'Unlimited developer test access.',
+        remainingTime: 'Unlimited test access',
+        account: result.account
       };
     }
     return {
