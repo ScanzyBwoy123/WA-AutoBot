@@ -164,6 +164,50 @@ test('message.reply records the bot-generated message ID', async () => {
 });
 
 
+test('uses the cached original Baileys media message when downloading quoted media', async () => {
+  const socket = createSocket();
+  let downloaded = null;
+  const adapter = new BaileysClientAdapter(socket, {
+    normalizeMessageContent: value => value,
+    downloadMediaMessage: async raw => {
+      downloaded = raw;
+      if (!raw.message.imageMessage.url || !raw.message.imageMessage.directPath) {
+        throw new Error('No valid media URL or directPath present in message');
+      }
+      return Buffer.from('original-image-bytes');
+    }
+  });
+  const original = {
+    key: { remoteJid: '233555000222@s.whatsapp.net', id: 'quoted-image-1', fromMe: false },
+    message: {
+      imageMessage: {
+        mimetype: 'image/jpeg',
+        url: 'https://mmg.whatsapp.net/media',
+        directPath: '/v/t62.7118-24/test',
+        mediaKey: Buffer.from('media-key')
+      }
+    }
+  };
+  adapter.wrapMessage(original);
+  const command = adapter.wrapMessage({
+    key: { remoteJid: '233555000222@s.whatsapp.net', id: 'command-1', fromMe: true },
+    message: {
+      extendedTextMessage: {
+        text: '.vv',
+        contextInfo: {
+          stanzaId: 'quoted-image-1',
+          quotedMessage: { imageMessage: { mimetype: 'image/jpeg' } }
+        }
+      }
+    }
+  });
+
+  const media = await command.downloadQuotedMedia();
+  assert.equal(downloaded, original);
+  assert.equal(media.mimetype, 'image/jpeg');
+  assert.equal(Buffer.from(media.data, 'base64').toString(), 'original-image-bytes');
+});
+
 test('downloads quoted ordinary media but rejects quoted view-once media', async () => {
   const socket = createSocket();
   let downloaded = null;
