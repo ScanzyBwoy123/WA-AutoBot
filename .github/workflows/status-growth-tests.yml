@@ -16,5 +16,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Install backend dependencies
+        run: npm --prefix backend install --no-fund --no-audit
       - name: Run test suite
         run: npm test
