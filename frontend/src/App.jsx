@@ -21,7 +21,9 @@ import {
   Smartphone,
   Terminal,
   Video,
-  Music
+  Music,
+  Users,
+  Send
 } from 'lucide-react';
 
 import { api } from './services/api';
@@ -57,6 +59,14 @@ export default function App() {
   const [commands, setCommands] = useState([]);
   const [activities, setActivities] = useState([]);
   const [mediaVault, setMediaVault] = useState([]);
+  const [statusGrowthAudience, setStatusGrowthAudience] = useState([]);
+  const [statusGrowthCampaigns, setStatusGrowthCampaigns] = useState([]);
+  const [statusGrowthContact, setStatusGrowthContact] = useState('');
+  const [statusGrowthConsent, setStatusGrowthConsent] = useState(false);
+  const [statusGrowthText, setStatusGrowthText] = useState('');
+  const [statusGrowthSchedule, setStatusGrowthSchedule] = useState('');
+  const [statusGrowthMessage, setStatusGrowthMessage] = useState('');
+  const [statusGrowthBusy, setStatusGrowthBusy] = useState(false);
 
   const [chatMessages, setChatMessages] = useState([
     {
@@ -131,6 +141,69 @@ export default function App() {
     }
   };
 
+  const loadStatusGrowth = async () => {
+    const phone = String(localStorage.getItem('wa_autobot_phone') || '').replace(/\D/g, '');
+    if (!phone) {
+      setStatusGrowthMessage('Pair a WhatsApp account first, then select it as the dashboard account.');
+      return;
+    }
+    const [audience, campaigns] = await Promise.all([
+      api.getStatusGrowthAudience(phone),
+      api.getStatusGrowthCampaigns(phone)
+    ]);
+    if (audience?.success) setStatusGrowthAudience(Array.isArray(audience.data) ? audience.data : []);
+    else setStatusGrowthMessage(audience?.error || 'Could not load customer audience.');
+    if (campaigns?.success) setStatusGrowthCampaigns(Array.isArray(campaigns.data) ? campaigns.data : []);
+    else setStatusGrowthMessage(campaigns?.error || 'Could not load campaigns.');
+  };
+
+  const addStatusGrowthContact = async (event) => {
+    event.preventDefault();
+    const phone = String(localStorage.getItem('wa_autobot_phone') || '').replace(/\D/g, '');
+    setStatusGrowthBusy(true);
+    setStatusGrowthMessage('');
+    const result = await api.addStatusGrowthContact(phone, {
+      phone: statusGrowthContact,
+      consent: statusGrowthConsent,
+      source: 'Dashboard opt-in confirmation'
+    });
+    setStatusGrowthBusy(false);
+    if (!result?.success) {
+      setStatusGrowthMessage(result?.error || 'Could not add customer.');
+      return;
+    }
+    setStatusGrowthContact('');
+    setStatusGrowthConsent(false);
+    setStatusGrowthMessage('Customer added to the opted-in audience.');
+    await loadStatusGrowth();
+  };
+
+  const removeStatusGrowthContact = async (contactPhone) => {
+    const phone = String(localStorage.getItem('wa_autobot_phone') || '').replace(/\D/g, '');
+    const result = await api.removeStatusGrowthContact(phone, contactPhone);
+    setStatusGrowthMessage(result?.success ? 'Customer opted out and will be excluded from future campaigns.' : (result?.error || 'Could not remove customer.'));
+    await loadStatusGrowth();
+  };
+
+  const createStatusGrowthCampaign = async (event) => {
+    event.preventDefault();
+    const phone = String(localStorage.getItem('wa_autobot_phone') || '').replace(/\D/g, '');
+    setStatusGrowthBusy(true);
+    setStatusGrowthMessage('');
+    const payload = { text: statusGrowthText };
+    if (statusGrowthSchedule) payload.scheduledAt = new Date(statusGrowthSchedule).toISOString();
+    const result = await api.createStatusGrowthCampaign(phone, payload);
+    setStatusGrowthBusy(false);
+    if (!result?.success) {
+      setStatusGrowthMessage(result?.error || 'Could not create campaign.');
+      return;
+    }
+    setStatusGrowthText('');
+    setStatusGrowthSchedule('');
+    setStatusGrowthMessage(statusGrowthSchedule ? 'Status campaign scheduled.' : 'Status campaign queued for publishing. Check campaign history for its result.');
+    await loadStatusGrowth();
+  };
+
   useEffect(() => {
     let active = true;
     api.getAuthStatus()
@@ -161,6 +234,10 @@ export default function App() {
 
     return () => clearInterval(interval);
   }, [authenticated]);
+
+  useEffect(() => {
+    if (authenticated && activeTab === 'status-growth') loadStatusGrowth();
+  }, [authenticated, activeTab]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({
@@ -418,6 +495,7 @@ WA-AutoBot/
   const navigation = [
     ['dashboard', Activity, 'Dashboard Overview'],
     ['simulator', MessageSquare, 'WhatsApp Console'],
+    ['status-growth', Users, 'Status Growth Engine'],
     ['commands', Terminal, 'Commands Manager'],
     ['media', HardDrive, 'Saved Media Vault'],
     ['settings', Sliders, 'Bot Settings'],
@@ -546,6 +624,7 @@ WA-AutoBot/
             <h2 className="text-2xl font-bold">
               {activeTab === 'dashboard' && 'Control Panel Overview'}
               {activeTab === 'simulator' && 'WhatsApp Console'}
+              {activeTab === 'status-growth' && 'Status Growth Engine'}
               {activeTab === 'commands' && 'Command Registry'}
               {activeTab === 'media' && 'Media Vault'}
               {activeTab === 'settings' && 'System Configuration'}
@@ -838,6 +917,73 @@ WA-AutoBot/
                   >
                     {command}
                   </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'status-growth' && (
+          <div className="space-y-6">
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div>
+                  <h3 className="font-bold">Customer audience</h3>
+                  <p className="text-xs text-slate-400 mt-1">Only customers with confirmed permission are included in Status campaigns.</p>
+                </div>
+                <span className="text-xs text-emerald-400">{statusGrowthAudience.filter(item => item.active).length} opted-in / 200 max</span>
+              </div>
+              <form onSubmit={addStatusGrowthContact} className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-3 mt-4">
+                <input value={statusGrowthContact} onChange={event => setStatusGrowthContact(event.target.value)} placeholder="Customer phone with country code" className="min-w-0 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+                <button disabled={statusGrowthBusy || !statusGrowthContact.trim()} className="px-4 py-2 bg-emerald-500 text-slate-950 rounded-lg text-sm font-semibold disabled:opacity-50">Add customer</button>
+                <label className="md:col-span-2 flex items-start gap-2 text-xs text-slate-400">
+                  <input type="checkbox" checked={statusGrowthConsent} onChange={event => setStatusGrowthConsent(event.target.checked)} className="mt-0.5" />
+                  I confirm this customer explicitly agreed to receive our WhatsApp Status updates.
+                </label>
+              </form>
+              <div className="mt-4 divide-y divide-slate-800">
+                {statusGrowthAudience.length === 0 && <p className="text-sm text-slate-500 py-4">No customers added yet.</p>}
+                {statusGrowthAudience.map(contact => (
+                  <div key={contact.id} className="flex items-center justify-between gap-3 py-3">
+                    <div>
+                      <p className="text-sm">{contact.phone}</p>
+                      <p className="text-xs text-slate-500">{contact.active ? 'Opted in' : 'Opted out'} · {contact.source}</p>
+                    </div>
+                    {contact.active && <button onClick={() => removeStatusGrowthContact(contact.phone)} className="text-xs text-rose-400 hover:text-rose-300">Opt out</button>}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
+              <h3 className="font-bold">Create Status campaign</h3>
+              <p className="text-xs text-slate-400 mt-1">Text-only publishing in this first release. Media design and uploads will follow after compatibility testing.</p>
+              <form onSubmit={createStatusGrowthCampaign} className="space-y-3 mt-4">
+                <textarea value={statusGrowthText} onChange={event => setStatusGrowthText(event.target.value)} maxLength={700} rows={4} placeholder="Write your business update or promotion…" className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-3 text-sm resize-y" />
+                <div className="flex justify-between text-xs text-slate-500"><span>Maximum 700 characters</span><span>{statusGrowthText.length}/700</span></div>
+                <label className="block text-xs text-slate-400">Schedule for later (optional)</label>
+                <input type="datetime-local" value={statusGrowthSchedule} onChange={event => setStatusGrowthSchedule(event.target.value)} className="w-full md:w-auto bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+                <button disabled={statusGrowthBusy || !statusGrowthText.trim() || statusGrowthAudience.filter(item => item.active).length === 0} className="flex items-center gap-2 px-4 py-2.5 bg-emerald-500 text-slate-950 rounded-lg text-sm font-semibold disabled:opacity-50">
+                  <Send className="w-4 h-4" /> {statusGrowthSchedule ? 'Schedule status' : 'Publish status'}
+                </button>
+              </form>
+              {statusGrowthMessage && <p className="mt-3 text-sm text-emerald-300">{statusGrowthMessage}</p>}
+            </div>
+
+            <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
+              <h3 className="font-bold">Campaign history</h3>
+              <p className="text-xs text-slate-400 mt-1">“Submitted” means WhatsApp accepted the send request; it does not prove every recipient viewed the status.</p>
+              <div className="mt-3 divide-y divide-slate-800">
+                {statusGrowthCampaigns.length === 0 && <p className="text-sm text-slate-500 py-4">No campaigns yet.</p>}
+                {statusGrowthCampaigns.map(campaign => (
+                  <div key={campaign.id} className="py-3 flex flex-col md:flex-row md:items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm break-words">{campaign.text}</p>
+                      <p className="text-xs text-slate-500 mt-1">{campaign.recipientCount} opted-in recipients · {new Date(campaign.scheduledAt).toLocaleString()}</p>
+                      {campaign.error && <p className="text-xs text-rose-400 mt-1">{campaign.error}</p>}
+                    </div>
+                    <span className="text-xs uppercase tracking-wide text-emerald-300">{campaign.status}</span>
+                  </div>
                 ))}
               </div>
             </div>

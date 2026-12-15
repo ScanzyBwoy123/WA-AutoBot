@@ -1,0 +1,26 @@
+name: Status Growth tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/status-growth-engine]
+
+jobs:
+  status-growth-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install backend dependencies
+        run: npm --prefix backend install --no-fund --no-audit
+      - name: Install frontend dependencies
+        run: npm --prefix frontend install --no-fund --no-audit
+      - name: Build dashboard
+        run: npm --prefix frontend run build
+      - name: Run test suite
+        run: npm test

@@ -24,6 +24,8 @@ const statusEngine =
   require('./services/statusEngine');
 const taskScheduler =
   require('./services/taskScheduler');
+const statusGrowthEngine =
+  require('./services/statusGrowthEngine');
 
 /*
 |--------------------------------------------------------------------------
@@ -93,6 +95,80 @@ app.use(express.urlencoded({
  * ============================================================ */
 
 const db = require('./database/db');
+const statusGrowthAccount = phone => {
+  const normalized = multiAccountService.normalizeNumber(phone);
+  if (!normalized) return { error: 'A valid WhatsApp account number is required.', status: 400 };
+  const account = multiAccountService.getAccount(normalized);
+  if (!account) return { error: 'WhatsApp account not found.', status: 404 };
+  const access = multiAccountService.getAccountAccess(normalized);
+  if (!access.allowed) return { error: access.message, status: 403 };
+  return { phone: normalized, account };
+};
+
+app.get('/api/status-growth/:phone/audience', (req, res) => {
+  try {
+    const account = statusGrowthAccount(req.params.phone);
+    if (account.error) return res.status(account.status).json({ success: false, error: account.error });
+    return res.json({ success: true, data: statusGrowthEngine.listAudience(account.phone) });
+  } catch (error) {
+    return res.status(400).json({ success: false, error: error?.message || 'Could not load audience.' });
+  }
+});
+
+app.post('/api/status-growth/:phone/audience', (req, res) => {
+  try {
+    const account = statusGrowthAccount(req.params.phone);
+    if (account.error) return res.status(account.status).json({ success: false, error: account.error });
+    const contact = statusGrowthEngine.addAudience(account.phone, {
+      phone: req.body?.phone,
+      consent: req.body?.consent === true,
+      source: req.body?.source
+    });
+    return res.status(201).json({ success: true, data: contact });
+  } catch (error) {
+    return res.status(400).json({ success: false, error: error?.message || 'Could not add customer.' });
+  }
+});
+
+app.delete('/api/status-growth/:phone/audience/:contactPhone', (req, res) => {
+  try {
+    const account = statusGrowthAccount(req.params.phone);
+    if (account.error) return res.status(account.status).json({ success: false, error: account.error });
+    const removed = statusGrowthEngine.removeAudience(account.phone, req.params.contactPhone);
+    return res.json({ success: true, data: { optedOut: removed } });
+  } catch (error) {
+    return res.status(400).json({ success: false, error: error?.message || 'Could not update audience.' });
+  }
+});
+
+app.get('/api/status-growth/:phone/campaigns', (req, res) => {
+  try {
+    const account = statusGrowthAccount(req.params.phone);
+    if (account.error) return res.status(account.status).json({ success: false, error: account.error });
+    return res.json({ success: true, data: statusGrowthEngine.listCampaigns(account.phone) });
+  } catch (error) {
+    return res.status(400).json({ success: false, error: error?.message || 'Could not load campaigns.' });
+  }
+});
+
+app.post('/api/status-growth/:phone/campaigns', (req, res) => {
+  try {
+    const account = statusGrowthAccount(req.params.phone);
+    if (account.error) return res.status(account.status).json({ success: false, error: account.error });
+    if (!req.body?.scheduledAt && !multiAccountWhatsApp.isConnected(account.phone)) {
+      return res.status(409).json({ success: false, error: 'Connect this WhatsApp account before publishing a status.' });
+    }
+    const campaign = statusGrowthEngine.createCampaign({
+      accountPhone: account.phone,
+      text: req.body?.text,
+      scheduledAt: req.body?.scheduledAt
+    });
+    return res.status(201).json({ success: true, data: campaign });
+  } catch (error) {
+    return res.status(400).json({ success: false, error: error?.message || 'Could not create campaign.' });
+  }
+});
+
 
 app.get('/api/commands', (req, res) => {
   try {
@@ -783,6 +859,7 @@ const server =
 
       // Start the isolated scheduler after the HTTP service is listening.
       taskScheduler.start(phone => multiAccountWhatsApp.getClient(phone));
+      statusGrowthEngine.start(phone => multiAccountWhatsApp.getSocket(phone));
 
       /*
        * IMPORTANT:
@@ -852,6 +929,7 @@ async function shutdown(signal) {
 
   try {
     taskScheduler.stop();
+    statusGrowthEngine.stop();
     if (
       typeof multiAccountWhatsApp.shutdown ===
       'function'
