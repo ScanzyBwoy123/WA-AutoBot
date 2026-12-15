@@ -12,6 +12,45 @@ const selfChatIdentity = require('./selfChatIdentity');
 const aiProvider = require('./aiProvider');
 const db = require('../database/db');
 
+// Inspect only safe text fields to classify a warning. Never serialize or emit
+// raw Baileys arguments, message payloads, credentials, or Signal session data.
+function classifyBaileysDiagnostic(args) {
+  const fragments = [];
+  for (const value of args) {
+    if (typeof value === 'string') {
+      fragments.push(value);
+    } else if (value instanceof Error) {
+      fragments.push(value.message || '');
+    } else if (value && typeof value === 'object') {
+      if (typeof value.msg === 'string') fragments.push(value.msg);
+      if (value.err instanceof Error) fragments.push(value.err.message || '');
+    }
+  }
+
+  const message = fragments.join(' ').toLowerCase();
+  if (/\bbad mac\b/.test(message)) return 'signal_bad_mac';
+  if (/\b(decrypt|decryption|signal|cipher|mac)\b/.test(message)) {
+    return 'signal_crypto_warning';
+  }
+  return 'baileys_warning_or_error';
+}
+
+function createSafeBaileysLogger() {
+  return pino({
+    level: 'warn',
+    hooks: {
+      logMethod(args, method) {
+        // The original arguments are used only for classification. They are
+        // deliberately discarded before Pino formats or writes the log.
+        method.apply(this, [{
+          diagnostic: true,
+          category: classifyBaileysDiagnostic(args)
+        }]);
+      }
+    }
+  });
+}
+
 class MultiAccountWhatsAppService {
   constructor() {
     this.clients = new Map();
@@ -697,7 +736,7 @@ class MultiAccountWhatsAppService {
 
       const socket = makeWASocket({
         auth: authState.state,
-        logger: pino({ level: 'silent' }),
+        logger: createSafeBaileysLogger(),
         printQRInTerminal: false,
         markOnlineOnConnect: false,
         syncFullHistory: false
