@@ -28,8 +28,8 @@ function classifyBaileysDiagnostic(args) {
   }
 
   const message = fragments.join(' ').toLowerCase();
-  if (/\\bbad mac\\b/.test(message)) return 'signal_bad_mac';
-  if (/\\b(decrypt|decryption|signal|cipher|mac)\\b/.test(message)) {
+  if (/\bbad mac\b/.test(message)) return 'signal_bad_mac';
+  if (/\b(decrypt|decryption|signal|cipher|mac)\b/.test(message)) {
     return 'signal_crypto_warning';
   }
   return 'baileys_warning_or_error';
