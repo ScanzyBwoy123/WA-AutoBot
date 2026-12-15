@@ -75,7 +75,7 @@ function createStatusGrowthEngine(options = {}) {
       }
       return { ...existing, alreadyExisted: true };
     }
-    if (list.length >= MAX_AUDIENCE) {
+    if (list.filter(item => item.active).length >= MAX_AUDIENCE) {
       throw new Error('Audience limit reached (200). Remove inactive contacts before adding more.');
     }
     const entry = {
@@ -172,7 +172,7 @@ function createStatusGrowthEngine(options = {}) {
         statusJidList: recipientJids,
         broadcast: true
       });
-      campaign.status = 'published';
+      campaign.status = 'submitted';
       campaign.publishedAt = new Date(now()).toISOString();
       campaign.messageId = result?.key?.id || null;
       campaign.error = null;
@@ -200,6 +200,13 @@ function createStatusGrowthEngine(options = {}) {
   function start(resolver) {
     if (typeof resolver === 'function') activeGetSocket = resolver;
     if (timer) return false;
+    for (const campaign of state.campaigns) {
+      if (campaign.status === 'publishing') {
+        campaign.status = 'failed';
+        campaign.error = 'Bot restarted during publication; check WhatsApp before retrying.';
+      }
+    }
+    persist();
     timer = setInterval(() => { void tick().catch(error =>
       console.error('[StatusGrowth] Scheduler tick failed:', error?.message || error)
     ); }, TICK_MS);
