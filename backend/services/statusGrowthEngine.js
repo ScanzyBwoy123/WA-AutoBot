@@ -16,7 +16,7 @@ function createStatusGrowthEngine(options = {}) {
   const dataDirectory = options.dataDirectory ||
     path.join(process.env.WA_DATA_DIR || process.cwd(), 'status-growth');
   const dataFile = path.join(dataDirectory, 'status-growth.json');
-  const getSocket = options.getSocket || (() => null);
+  let activeGetSocket = options.getSocket || (() => null);
   const now = options.now || Date.now;
   let state = { version: 1, audiences: {}, campaigns: [] };
   let timer = null;
@@ -146,7 +146,7 @@ function createStatusGrowthEngine(options = {}) {
   }
 
   async function publish(campaign) {
-    const socket = getSocket(campaign.accountPhone);
+    const socket = activeGetSocket(campaign.accountPhone);
     if (!socket || !socket.user?.id) {
       campaign.status = 'failed';
       campaign.error = 'WhatsApp account is not connected.';
@@ -169,7 +169,8 @@ function createStatusGrowthEngine(options = {}) {
     persist();
     try {
       const result = await socket.sendMessage('status@broadcast', { text: campaign.text }, {
-        statusJidList: recipientJids
+        statusJidList: recipientJids,
+        broadcast: true
       });
       campaign.status = 'published';
       campaign.publishedAt = new Date(now()).toISOString();
@@ -197,7 +198,7 @@ function createStatusGrowthEngine(options = {}) {
   }
 
   function start(resolver) {
-    if (typeof resolver === 'function') options.getSocket = resolver;
+    if (typeof resolver === 'function') activeGetSocket = resolver;
     if (timer) return false;
     timer = setInterval(() => { void tick().catch(error =>
       console.error('[StatusGrowth] Scheduler tick failed:', error?.message || error)
