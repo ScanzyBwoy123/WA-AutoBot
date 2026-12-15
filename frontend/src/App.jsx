@@ -1014,7 +1014,7 @@ WA-AutoBot/
 
             <div className="bg-slate-900 border border-slate-800 rounded-xl p-5">
               <h3 className="font-bold">Campaign history</h3>
-              <p className="text-xs text-slate-400 mt-1">“Submitted” means WhatsApp accepted the send request; it does not prove every recipient viewed the status.</p>
+              <p className="text-xs text-slate-400 mt-1">“Submitted” means WhatsApp returned a status message ID. View counts are not yet available in this dashboard; verify views in WhatsApp itself.</p>
               <div className="mt-3 divide-y divide-slate-800">
                 {statusGrowthCampaigns.length === 0 && <p className="text-sm text-slate-500 py-4">No campaigns yet.</p>}
                 {statusGrowthCampaigns.map(campaign => (
@@ -1024,7 +1024,10 @@ WA-AutoBot/
                       <p className="text-xs text-slate-500 mt-1">{campaign.recipientCount} opted-in recipients · {new Date(campaign.scheduledAt).toLocaleString()}</p>
                       {campaign.error && <p className="text-xs text-rose-400 mt-1">{campaign.error}</p>}
                     </div>
-                    <span className="text-xs uppercase tracking-wide text-emerald-300">{campaign.status}</span>
+                    <div className="text-right">
+                      <span className={`text-xs uppercase tracking-wide ${campaign.status === 'failed' ? 'text-rose-300' : 'text-emerald-300'}`}>{campaign.status}</span>
+                      {campaign.status === 'submitted' && <p className="text-[11px] text-slate-500 mt-1">Views: Not available</p>}
+                    </div>
                   </div>
                 ))}
               </div>
