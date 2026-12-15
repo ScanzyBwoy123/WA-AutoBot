@@ -142,7 +142,7 @@ export default function App() {
   };
 
   const loadStatusGrowth = async () => {
-    const phone = String(localStorage.getItem('wa_autobot_phone') || '').replace(/\\D/g, '');
+    const phone = String(localStorage.getItem('wa_autobot_phone') || '').replace(/\D/g, '');
     if (!phone) {
       setStatusGrowthMessage('Pair a WhatsApp account first, then select it as the dashboard account.');
       return;
@@ -159,7 +159,7 @@ export default function App() {
 
   const addStatusGrowthContact = async (event) => {
     event.preventDefault();
-    const phone = String(localStorage.getItem('wa_autobot_phone') || '').replace(/\\D/g, '');
+    const phone = String(localStorage.getItem('wa_autobot_phone') || '').replace(/\D/g, '');
     setStatusGrowthBusy(true);
     setStatusGrowthMessage('');
     const result = await api.addStatusGrowthContact(phone, {
@@ -179,7 +179,7 @@ export default function App() {
   };
 
   const removeStatusGrowthContact = async (contactPhone) => {
-    const phone = String(localStorage.getItem('wa_autobot_phone') || '').replace(/\\D/g, '');
+    const phone = String(localStorage.getItem('wa_autobot_phone') || '').replace(/\D/g, '');
     const result = await api.removeStatusGrowthContact(phone, contactPhone);
     setStatusGrowthMessage(result?.success ? 'Customer opted out and will be excluded from future campaigns.' : (result?.error || 'Could not remove customer.'));
     await loadStatusGrowth();
@@ -187,7 +187,7 @@ export default function App() {
 
   const createStatusGrowthCampaign = async (event) => {
     event.preventDefault();
-    const phone = String(localStorage.getItem('wa_autobot_phone') || '').replace(/\\D/g, '');
+    const phone = String(localStorage.getItem('wa_autobot_phone') || '').replace(/\D/g, '');
     setStatusGrowthBusy(true);
     setStatusGrowthMessage('');
     const payload = { text: statusGrowthText };
