@@ -279,6 +279,33 @@ export const api = {
 
 
   // =========================
+  // STATUS GROWTH
+  // =========================
+
+  getStatusGrowthAudience: phone =>
+    request(`/status-growth/${encodeURIComponent(phone)}/audience`),
+
+  addStatusGrowthContact: (phone, contact) =>
+    request(`/status-growth/${encodeURIComponent(phone)}/audience`, {
+      method: 'POST',
+      body: JSON.stringify(contact)
+    }),
+
+  removeStatusGrowthContact: (phone, contactPhone) =>
+    request(`/status-growth/${encodeURIComponent(phone)}/audience/${encodeURIComponent(contactPhone)}`, {
+      method: 'DELETE'
+    }),
+
+  getStatusGrowthCampaigns: phone =>
+    request(`/status-growth/${encodeURIComponent(phone)}/campaigns`),
+
+  createStatusGrowthCampaign: (phone, campaign) =>
+    request(`/status-growth/${encodeURIComponent(phone)}/campaigns`, {
+      method: 'POST',
+      body: JSON.stringify(campaign)
+    }),
+
+  // =========================
   // ACTIVITY
   // =========================
 
