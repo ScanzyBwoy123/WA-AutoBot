@@ -148,9 +148,7 @@ function createStatusGrowthEngine(options = {}) {
   async function publish(campaign) {
     const socket = activeGetSocket(campaign.accountPhone);
     if (!socket || !socket.user?.id) {
-      campaign.status = 'failed';
-      campaign.error = 'WhatsApp account is not connected.';
-      persist();
+      // Keep due campaigns queued while the account reconnects.
       return;
     }
     const activePhones = new Set(audienceFor(campaign.accountPhone)
