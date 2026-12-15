@@ -170,10 +170,21 @@ function createStatusGrowthEngine(options = {}) {
         statusJidList: recipientJids,
         broadcast: true
       });
-      campaign.status = 'submitted';
-      campaign.publishedAt = new Date(now()).toISOString();
-      campaign.messageId = result?.key?.id || null;
-      campaign.error = null;
+      const messageId = result?.key?.id || null;
+      if (!messageId) {
+        campaign.status = 'failed';
+        campaign.publishedAt = null;
+        campaign.messageId = null;
+        campaign.error = 'WhatsApp returned no status message ID. Publication could not be verified; check WhatsApp before retrying.';
+      } else {
+        campaign.status = 'submitted';
+        campaign.publishedAt = new Date(now()).toISOString();
+        campaign.messageId = messageId;
+        campaign.submissionConfirmedAt = campaign.publishedAt;
+        campaign.viewCount = null;
+        campaign.viewCountStatus = 'not_available';
+        campaign.error = null;
+      }
     } catch (error) {
       campaign.status = 'failed';
       campaign.error = String(error?.message || 'WhatsApp status publication failed.').slice(0, 240);
