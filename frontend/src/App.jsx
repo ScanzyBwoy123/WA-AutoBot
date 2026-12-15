@@ -200,7 +200,7 @@ export default function App() {
     }
     setStatusGrowthText('');
     setStatusGrowthSchedule('');
-    setStatusGrowthMessage(statusGrowthSchedule ? 'Status campaign scheduled.' : 'Status publication submitted to WhatsApp. Check campaign history for its result.');
+    setStatusGrowthMessage(statusGrowthSchedule ? 'Status campaign scheduled.' : 'Status campaign queued for publishing. Check campaign history for its result.');
     await loadStatusGrowth();
   };
 
