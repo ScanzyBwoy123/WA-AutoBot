@@ -85,6 +85,8 @@ export const api = {
 
   getAuthStatus: () => request('/auth/me'),
 
+  getAccounts: () => request('/accounts'),
+
   logout: async () => {
     const result = await request('/auth/logout', { method: 'POST' });
     sessionToken = '';
