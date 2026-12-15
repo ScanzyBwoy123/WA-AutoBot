@@ -59,12 +59,11 @@ test('publishes only to currently opted-in recipients and reports submission', a
       phone: '233501234568',
       consent: true
     });
-    fixture.engine.removeAudience('233554279349', '233501234568');
-
     const campaign = fixture.engine.createCampaign({
       accountPhone: '233554279349',
       text: 'New products available today.'
     });
+    fixture.engine.removeAudience('233554279349', '233501234568');
     await fixture.engine.tick();
 
     assert.equal(sent.jid, 'status@broadcast');
