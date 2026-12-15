@@ -36,6 +36,8 @@ export default function App() {
   const [authChecking, setAuthChecking] = useState(true);
   const [adminCredential, setAdminCredential] = useState('');
   const [authError, setAuthError] = useState('');
+  const [whatsappAccounts, setWhatsappAccounts] = useState([]);
+  const [selectedAccount, setSelectedAccount] = useState(localStorage.getItem('wa_autobot_phone') || '');
 
   const [botStatus, setBotStatus] = useState({
     status: 'Disconnected',
@@ -221,18 +223,35 @@ export default function App() {
 
   useEffect(() => {
     if (!authenticated) return undefined;
-    fetchAllData();
-
+    let active = true;
+    const initializeDashboard = async () => {
+      const accountsResponse = await api.getAccounts();
+      if (!active) return;
+      const accounts = Array.isArray(accountsResponse?.data) ? accountsResponse.data : [];
+      setWhatsappAccounts(accounts);
+      const savedPhone = String(localStorage.getItem('wa_autobot_phone') || '').replace(/\\D/g, '');
+      const selected = accounts.some(account => account.phone === savedPhone)
+        ? savedPhone
+        : (accounts[0]?.phone || '');
+      if (selected) {
+        localStorage.setItem('wa_autobot_phone', selected);
+        setSelectedAccount(selected);
+      } else {
+        localStorage.removeItem('wa_autobot_phone');
+        setSelectedAccount('');
+      }
+      await fetchAllData();
+    };
+    initializeDashboard();
     const interval = setInterval(async () => {
       try {
         const response = await api.getBotStatus();
-        if (response?.success && response.data) setBotStatus(response.data);
+        if (active && response?.success && response.data) setBotStatus(response.data);
       } catch {
         // Keep dashboard running if backend is temporarily unavailable.
       }
     }, 3000);
-
-    return () => clearInterval(interval);
+    return () => { active = false; clearInterval(interval); };
   }, [authenticated]);
 
   useEffect(() => {
@@ -543,6 +562,29 @@ WA-AutoBot/
     <div className="min-h-screen bg-slate-950 text-slate-100 font-sans flex flex-col md:flex-row">
       <aside className="w-full md:w-64 bg-slate-900 border-r border-slate-800 flex flex-col justify-between p-4">
         <div>
+          {whatsappAccounts.length > 0 && (
+            <div className="mb-4 px-2">
+              <label className="block text-[11px] text-slate-400 mb-2">WhatsApp account</label>
+              <select
+                value={selectedAccount}
+                onChange={event => {
+                  const phone = event.target.value;
+                  localStorage.setItem('wa_autobot_phone', phone);
+                  setSelectedAccount(phone);
+                  api.getBotStatus().then(result => {
+                    if (result?.success && result.data) setBotStatus(result.data);
+                  });
+                }}
+                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-slate-100"
+              >
+                {whatsappAccounts.map(account => (
+                  <option key={account.phone} value={account.phone}>
+                    {account.phone} · {account.connected ? 'Connected' : account.connecting ? 'Connecting' : 'Disconnected'}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="flex items-center gap-3 px-2 py-3 mb-6 border-b border-slate-800">
             <div className="p-2 bg-emerald-500/10 rounded-xl text-emerald-400 border border-emerald-500/20">
               <Bot className="w-6 h-6" />
