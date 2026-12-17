@@ -1,5 +1,10 @@
 'use strict';
 
+const AUTO_REACTION_EMOJIS = [
+  '❤️', '😍', '🔥', '😂', '🥰', '👏', '💯', '💕',
+  '🤩', '😘', '🙌', '😊', '💖', '😮', '✨', '👍'
+];
+
 class StatusEngine {
   constructor() {
     this.workers = new Map();
@@ -49,6 +54,13 @@ class StatusEngine {
       null;
   }
 
+  nextAutoReaction(worker) {
+    const choices = AUTO_REACTION_EMOJIS.filter(emoji => emoji !== worker.lastAutoEmoji);
+    const emoji = choices[Math.floor(Math.random() * choices.length)] || AUTO_REACTION_EMOJIS[0];
+    worker.lastAutoEmoji = emoji;
+    return emoji;
+  }
+
   start(phone, client, options = {}) {
     const normalized = this.normalizePhone(phone);
     if (!normalized) throw new Error('WhatsApp account number is required.');
@@ -63,6 +75,7 @@ class StatusEngine {
       autoView: options.autoView === true,
       autoLike: options.autoLike === true,
       emoji: String(options.emoji || '❤️').trim() || '❤️',
+      lastAutoEmoji: null,
       processedStatuses: new Set(),
       messageHandler: null,
       startedAt: Date.now(),
@@ -102,7 +115,10 @@ class StatusEngine {
 
     let processed = false;
     if (worker.autoView) processed = (await this.viewStatus(normalized, message)) || processed;
-    if (worker.autoLike) processed = (await this.reactToStatus(normalized, message, worker.emoji)) || processed;
+    if (worker.autoLike) {
+      const reactionEmoji = this.nextAutoReaction(worker);
+      processed = (await this.reactToStatus(normalized, message, reactionEmoji)) || processed;
+    }
     return processed;
   }
 
