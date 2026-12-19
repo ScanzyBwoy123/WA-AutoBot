@@ -127,14 +127,10 @@ class StatusEngine {
     const key = message?.raw?.key || message?.key;
     if (!worker?.client || !key?.id || key.remoteJid !== 'status@broadcast') return false;
 
-    try {
-      await worker.client.readMessages([key]);
-      console.log(`[StatusEngine] Status read receipt sent for ${phone}`);
-      return true;
-    } catch (error) {
-      console.warn(`[StatusEngine] Status read receipt failed for ${phone}:`, error?.message || error);
-      return false;
-    }
+    // Private Auto View: deliberately do not send a WhatsApp read receipt.
+    // The status event is processed locally; Auto Like can still send its reaction.
+    console.log(`[StatusEngine] Status processed privately for ${phone}; no read receipt sent.`);
+    return true;
   }
 
   async reactToStatus(phone, message, emoji = '❤️') {
