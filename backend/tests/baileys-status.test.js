@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
 const statusEngine = require('../services/statusEngine');
 
-test('Baileys status worker sends read receipts and reactions for status messages', async () => {
+test('Baileys status worker processes statuses privately and still reacts', async () => {
   const client = new EventEmitter();
   const calls = [];
   client.readMessages = async keys => calls.push(['read', keys]);
@@ -34,8 +34,10 @@ test('Baileys status worker sends read receipts and reactions for status message
   client.emit('message', message);
   await new Promise(resolve => setImmediate(resolve));
 
-  assert.equal(calls.some(call => call[0] === 'read'), true);
-  assert.deepEqual(calls.find(call => call[0] === 'react'), ['react', '🔥']);
+  assert.equal(calls.some(call => call[0] === 'read'), false);
+  const reaction = calls.find(call => call[0] === 'react');
+  assert.equal(typeof reaction?.[1], 'string');
+  assert.equal(reaction?.[1].length > 0, true);
   assert.equal(statusEngine.getStatus('233555000111').running, true);
 
   statusEngine.stop('233555000111');
